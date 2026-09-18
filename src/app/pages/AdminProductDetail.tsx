@@ -1,8 +1,9 @@
 import { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useApp } from '../context/AppContext';
-import { mockProducts } from '../data/mock-data';
 import { Button } from '../components/ui/button';
+import { Product } from '../types';
+import { supabase } from '../../lib/supabase';
 import { Input } from '../components/ui/input';
 import { Label } from '../components/ui/label';
 import { Textarea } from '../components/ui/textarea';
@@ -15,20 +16,20 @@ export function AdminProductDetail() {
   const navigate = useNavigate();
   const { currentUser } = useApp();
   
-  const product = mockProducts.find(p => String(p.id) === id);  
-  const [productData, setProductData] = useState(product || null);
-  
+  const [productData, setProductData] = useState<Product | null>(null);
+  const [loadingProduct, setLoadingProduct] = useState(true);
+
   const [isEditing, setIsEditing] = useState(false);
   const [showAddSize, setShowAddSize] = useState(false);
   const [newSize, setNewSize] = useState('');
   const [showAddMaterial, setShowAddMaterial] = useState(false);
   const [newMaterial, setNewMaterial] = useState('');
   const [formData, setFormData] = useState({
-    name: product?.name || '',
-    description: product?.description || '',
-    price: product?.price || 0,
-    stock: product?.stock || 0,
-    active: product?.active ?? true
+    name: '',
+    description: '',
+    price: 0,
+    stock: 0,
+    active: true
   });
 
   useEffect(() => {
@@ -37,8 +38,91 @@ export function AdminProductDetail() {
   }
   }, [currentUser, navigate]);
 
+  useEffect(() => {
+  const loadProduct = async () => {
+    if (!id) return;
+
+    setLoadingProduct(true);
+
+    const { data, error } = await supabase
+      .from('products')
+      .select('*')
+      .eq('id', id)
+      .single();
+
+    if (error) {
+      console.error('Error cargando producto:', error);
+      setProductData(null);
+      setLoadingProduct(false);
+      return;
+    }
+
+    const mappedProduct: Product = {
+      id: data.id,
+      name: data.name,
+      description: data.description || '',
+      price: Number(data.price) || 0,
+      image: data.image || undefined,
+      category: data.category,
+
+      materials: Array.isArray(data.materials)
+        ? data.materials
+        : data.material
+          ? [{
+              type: data.material,
+              images: data.image ? [data.image] : []
+            }]
+          : [],
+
+      sizes: data.size
+        ? String(data.size)
+            .split(',')
+            .map((s: string) => s.trim())
+            .filter(Boolean)
+        : undefined,
+
+      lengths: data.length
+        ? String(data.length)
+            .split(',')
+            .map((l: string) => Number(l.trim()))
+            .filter((l: number) => !isNaN(l))
+        : undefined,
+
+      stock: Number(data.stock) || 0,
+      active: data.active ?? true,
+      soldCount: Number(data.soldCount) || 0,
+
+      reviews: Array.isArray(data.reviews)
+        ? data.reviews
+        : [],
+
+      targetGender: data.targetGender || 'unisex',
+    };
+
+    setProductData(mappedProduct);
+    setFormData({
+    name: mappedProduct.name,
+    description: mappedProduct.description,
+    price: mappedProduct.price,
+    stock: mappedProduct.stock,
+    active: mappedProduct.active
+  });
+    setLoadingProduct(false);
+  };
+
+  loadProduct();
+}, [id]);
+
   if (currentUser?.role !== "admin") {
   return null;
+}
+
+if (loadingProduct) {
+  return (
+    <div className="min-h-screen flex items-center justify-center">
+      <p>Cargando producto...</p>
+    </div>
+  );
 }
 
   if (!productData) {
@@ -54,17 +138,80 @@ export function AdminProductDetail() {
     );
   }
 
-  const handleSave = () => {
-    toast.success('Producto actualizado correctamente');
-    setIsEditing(false);
-  };
+  const handleSave = async () => {
+  if (!productData) return;
 
-  const handleToggleActive = () => {
-    
-    const newStatus = !formData.active;
-    setFormData({ ...formData, active: newStatus });
-    toast.success(`Producto ${newStatus ? 'activado' : 'desactivado'}`);
-  };
+  const { error } = await supabase
+    .from('products')
+    .update({
+      name: formData.name,
+      description: formData.description,
+      price: formData.price,
+      stock: formData.stock,
+      active: formData.active,
+      size: productData.sizes
+        ? productData.sizes.join(', ')
+        : null,
+      length: productData.lengths
+        ? productData.lengths.join(', ')
+        : null,
+      materials: productData.materials
+    })
+    .eq('id', productData.id);
+
+  if (error) {
+    console.error('Error actualizando producto:', error);
+    toast.error('No se pudo actualizar el producto');
+    return;
+  }
+
+  // Actualizar los datos mostrados en pantalla
+  setProductData({
+    ...productData,
+    name: formData.name,
+    description: formData.description,
+    price: formData.price,
+    stock: formData.stock,
+    active: formData.active
+  });
+
+  toast.success('Producto actualizado correctamente');
+  setIsEditing(false);
+};
+
+  const handleToggleActive = async () => {
+  if (!productData) return;
+
+  const newStatus = !formData.active;
+
+  const { error } = await supabase
+    .from('products')
+    .update({
+      active: newStatus
+    })
+    .eq('id', productData.id);
+
+  if (error) {
+    console.error('Error actualizando estado:', error);
+    toast.error('No se pudo cambiar el estado del producto');
+    return;
+  }
+
+  // Actualizar la interfaz
+  setFormData({
+    ...formData,
+    active: newStatus
+  });
+
+  setProductData({
+    ...productData,
+    active: newStatus
+  });
+
+  toast.success(
+    `Producto ${newStatus ? 'activado' : 'desactivado'} correctamente`
+  );
+};
 
     const removeSize = (size: string) => {
       setProductData({
@@ -182,119 +329,113 @@ export function AdminProductDetail() {
             <div className="bg-white rounded-lg p-6 shadow-sm">
               <h2 className="text-xl font-semibold text-[#1a1f3a] mb-4">Imágenes del Producto</h2>
               
-              {productData.materials.map((material) => (
-                <div key={material.type} className="mb-6">
-                  <h3 className="text-sm font-semibold text-[#1a1f3a] mb-3 capitalize">
-                    Material: {material.type.replace('-', ' ')}
-                  </h3>
-                  <div className="grid grid-cols-3 gap-4">
-                    {material.images.map((image, index) => (
-                      <div
-                        key={index}
-                        className="relative aspect-square overflow-hidden rounded-lg bg-[#f5f5f7]"
-                      >
-                        <img
-                          src={image}
-                          alt={`${productData.name}`}
-                          className="w-full h-full object-cover"
-                        />
+            <div
+  className={
+    productData.materials.every(
+      (material) => material.images.length === 1
+    )
+      ? "grid grid-cols-2 gap-4"
+      : "space-y-6"
+  }
+>
+  {productData.materials.map((material) => (
+    <div key={material.type}>
+      <h3 className="text-sm font-semibold text-[#1a1f3a] mb-3 capitalize">
+        Material: {material.type.replace('-', ' ')}
+      </h3>
 
-                        {isEditing && (
-                          <button
-                            onClick={() => {
-                              const updatedMaterials = productData.materials.map((m) => {
-                                if (m.type === material.type) {
-                                  return {
-                                    ...m,
-                                    images: m.images.filter((_, i) => i !== index)
-                                  };
-                                }
-                                return m;
-                              });
+      <div className="grid grid-cols-3 gap-4">
 
-                              setProductData({
-                                ...productData,
-                                materials: updatedMaterials
-                              });
-                            }}
-                            className="absolute top-2 right-2 bg-white rounded-full w-6 h-6 flex items-center justify-center shadow-md hover:bg-gray-200"
-                          >
-                            ✕
-                          </button>
-                        )}
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              ))}
+  {/* IMÁGENES DEL MATERIAL */}
+  {material.images.map((image, index) => (
+    <div
+      key={index}
+      className="relative aspect-square overflow-hidden rounded-lg bg-[#f5f5f7]"
+    >
+      <img
+        src={image}
+        alt={`${productData.name} - ${material.type}`}
+        className="w-full h-full object-cover"
+      />
 
-              {isEditing && (
-                <div className="mt-4">
-                  <input
-                    type="file"
-                    accept="image/*"
-                    multiple
-                    className="hidden"
-                    id="uploadImages"
-                    onChange={(e) => {
-                      const files = e.target.files;
-                      if (!files) return;
+      {isEditing && (
+        <button
+          type="button"
+          onClick={() => {
+            const updatedMaterials = productData.materials.map((m) => {
+              if (m.type === material.type) {
+                return {
+                  ...m,
+                  images: m.images.filter((_, i) => i !== index)
+                };
+              }
 
-                      const newImages = Array.from(files).map(file =>
-                        URL.createObjectURL(file)
-                      );
+              return m;
+            });
 
-                      const updatedMaterials = productData.materials.map((m, index) =>
-                        index === 0
-                          ? { ...m, images: [...m.images, ...newImages] }
-                          : m
-                      );
+            setProductData({
+              ...productData,
+              materials: updatedMaterials
+            });
+          }}
+          className="absolute top-2 right-2 bg-white rounded-full w-6 h-6 flex items-center justify-center shadow-md hover:bg-gray-200"
+        >
+          ✕
+        </button>
+      )}
+    </div>
+  ))}
 
-                      setProductData({
-                        ...productData,
-                        materials: updatedMaterials
-                      });
-                    }}
-                  />
+  {/* BOTÓN + DE ESTE MATERIAL */}
+  {isEditing && (
+    <label
+      htmlFor={`upload-${material.type}`}
+      className="relative aspect-square overflow-hidden rounded-lg border-2 border-dashed border-gray-300 bg-white flex items-center justify-center cursor-pointer hover:bg-gray-50"
+    >
+      <span className="text-4xl text-gray-400">+</span>
 
-                  <div className="mt-4">
-                    <input
-                      type="file"
-                      accept="image/*"
-                      multiple
-                      className="hidden"
-                      id="uploadImages"
-                      onChange={(e) => {
-                        const files = e.target.files;
-                        if (!files) return;
+      <input
+        id={`upload-${material.type}`}
+        type="file"
+        accept="image/*"
+        multiple
+        className="hidden"
+        onChange={(e) => {
+          const files = e.target.files;
 
-                        const newImages = Array.from(files).map(file =>
-                          URL.createObjectURL(file)
-                        );
+          if (!files || files.length === 0) return;
 
-                        const updatedMaterials = productData.materials.map((m, index) =>
-                          index === 0
-                            ? { ...m, images: [...m.images, ...newImages] }
-                            : m
-                        );
+          const newImages = Array.from(files).map((file) =>
+            URL.createObjectURL(file)
+          );
 
-                        setProductData({
-                          ...productData,
-                          materials: updatedMaterials
-                        });
-                      }}
-                    />
+          const updatedMaterials = productData.materials.map((m) =>
+            m.type === material.type
+              ? {
+                  ...m,
+                  images: [...m.images, ...newImages]
+                }
+              : m
+          );
 
-                    <Button
-                      variant="outline"
-                      className="w-full"
-                      onClick={() => document.getElementById('uploadImages')?.click()}
-                    >
-                      Cambiar imágenes
-                    </Button>
-                  </div>
-                </div>
-              )}
+          setProductData({
+            ...productData,
+            materials: updatedMaterials
+          });
+
+          e.target.value = '';
+        }}
+      />
+    </label>
+  )}
+
+</div>
+
+    </div>
+  ))}
+</div>
+
+              
             </div>
 
             {/* Materials */}
@@ -410,7 +551,7 @@ export function AdminProductDetail() {
               </Button>
             </div>
           )}
-
+  </div>
           {/* Product Info */}
           <div className="space-y-6">
             <div className="bg-white rounded-lg p-6 shadow-sm">
@@ -524,6 +665,6 @@ export function AdminProductDetail() {
         </div>
       </div>
     </div>
-    </div>
+    
   );
 }

@@ -70,20 +70,29 @@ export function AdminCreateProduct() {
     stock: formData.stock,
 
     category: formData.category,
-
     targetGender: formData.targetGender,
 
-    image:
-  Object.values(materialImages)[0]?.[0] || null,
+    // Imagen principal
+    image: Object.values(materialImages)[0]?.[0] || null,
 
-    material: materials[0],
+    // Material principal
+    material: materials[0] || null,
+
+    // Todos los materiales con sus imágenes
     materials: productMaterials,
 
-    size: sizes[0] || null,
-    sizes: sizes.length > 0 ? sizes : null,
-    lengths: lengths.length > 0 ? lengths : null,
+    // Tallas
+    size: sizes.length > 0 ? sizes.join(', ') : null,
 
-    active: true
+    // Largos
+    length: lengths.length > 0 ? lengths.join(', ') : null,
+
+    // Estado inicial
+    active: true,
+
+    // Valores iniciales
+    soldCount: 0,
+    reviews: []
   };
 
   const { error } = await supabase

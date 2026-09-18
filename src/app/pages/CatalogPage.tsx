@@ -151,7 +151,7 @@ export function CatalogPage() {
   return (
     <div className="min-h-screen bg-[#f5f5f7] overflow-x-hidden w-full">
       <div className="w-full px-2 md:pt-6">
-        <div className="grid grid-cols-1 lg:grid-cols-[280px_1fr] gap-4 w-full">
+        <div className="grid grid-cols-1 lg:grid-cols-[220px_1fr] gap-4 w-full">
           {/* Filters Sidebar */}
           <aside className="space-y-6 lg:block hidden">
             
@@ -247,11 +247,6 @@ export function CatalogPage() {
               </div>
             </div>
 
-            <div className="flex items-center justify-between mb-3">
-              <h1 className="text-2xl font-bold text-[#1a1f3a]">
-                {filteredProducts.length} Productos
-              </h1>
-            </div>
 
             {filteredProducts.length === 0 ? (
               <div className="bg-white rounded-lg p-12 text-center shadow-sm">
