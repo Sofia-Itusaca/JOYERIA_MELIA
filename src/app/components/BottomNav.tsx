@@ -1,11 +1,13 @@
 import { Home, Grid, Search, User, ShoppingCart } from "lucide-react";
 import { Link, useLocation } from "react-router-dom";
 import { useApp } from "../context/AppContext";
+import { useAuth } from "../context/AuthContext";
 
 export default function BottomNav() {
 const location = useLocation();
-const { cart, currentUser} = useApp();
-const isAdmin = currentUser?.role === "admin";
+const { cart } = useApp();
+// Solo afecta a la navegación visible; los permisos reales los aplica el servidor.
+const { isAdmin } = useAuth();
 
 const cartCount = cart.reduce((total, item) => total + item.quantity, 0);
 

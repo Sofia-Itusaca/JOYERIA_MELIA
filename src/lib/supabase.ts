@@ -1,6 +1,27 @@
-import { createClient } from '@supabase/supabase-js'
+import { createClient } from '@supabase/supabase-js';
+import { readSupabaseConfig } from './supabaseConfig';
 
-const supabaseUrl = 'https://tisxmsuntkzwgamiupex.supabase.co'
-const supabaseKey = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InRpc3htc3VudGt6d2dhbWl1cGV4Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzU5MzgyNDEsImV4cCI6MjA5MTUxNDI0MX0.lebBJLNr0a1tKs5B4nhXiiJ5DCX46paQL4x8HKJfR8I'
+/**
+ * Cliente Supabase único de la aplicación.
+ * - La URL y la clave pública se leen de variables VITE_* (ver .env.example).
+ * - Clave preferida: publishable (sb_publishable_…). La clave anon heredada solo
+ *   se acepta como respaldo temporal: Supabase la mantiene hasta finales de 2026.
+ * - main.tsx valida la configuración antes de cargar la app, así que este throw
+ *   solo es una salvaguarda.
+ */
+const config = readSupabaseConfig(import.meta.env);
 
-export const supabase = createClient(supabaseUrl, supabaseKey)
+if (!config.ok) {
+  throw new Error(`[Supabase] Configuración inválida: ${config.error}`);
+}
+
+export const supabaseKeyKind = config.keyKind;
+
+export const supabase = createClient(config.url, config.key, {
+  auth: {
+    flowType: 'pkce',
+    persistSession: true,
+    autoRefreshToken: true,
+    detectSessionInUrl: true,
+  },
+});

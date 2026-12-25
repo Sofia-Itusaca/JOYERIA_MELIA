@@ -1,3 +1,31 @@
+# Dependencias y build
 node_modules
 dist
-.enveE
+
+# Variables de entorno reales: nunca se versionan.
+# .env.example sí se versiona (solo nombres de variables, sin valores).
+.env
+.env.*
+!.env.example
+
+# Supabase: evidencias internas de auditoría (estructura, permisos,
+# vulnerabilidades). Se conservan solo en local.
+/supabase/backup/
+
+# Supabase: scripts de reversión de E1. Pueden reabrir permisos públicos
+# (R2, R3, R4, R5a). Se conservan solo en local.
+/supabase/migrations/rollback/
+
+# Supabase: exportaciones de resultados de consultas y estado local de la CLI
+/supabase/**/*.csv
+/supabase/.temp/
+/supabase/.branches/
+
+# Vercel CLI: vinculación del proyecto y variables descargadas
+.vercel
+
+# Logs y archivos locales del sistema
+*.log
+*.local
+.DS_Store
+Thumbs.db

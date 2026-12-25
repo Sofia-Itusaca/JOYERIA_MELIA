@@ -1,0 +1,13 @@
+-- =============================================================================
+-- ⚠ SUSTITUIDA EN F1.1 — ESTE ARCHIVO YA NO CONTIENE SQL EJECUTABLE.
+-- =============================================================================
+-- La versión F1 tenía un defecto: el relleno de `sizes`/`lengths` usaba
+-- array_agg(distinct …), que REORDENA los valores ('3, 2, 1' → {1,2,3}) y no
+-- conservaba el orden original. Se sustituye por tres propuestas independientes:
+--
+--   F1-products-A-tallas-largos.PROPUESTA-NO-EJECUTADA.sql
+--   F1-products-B-eliminacion-logica-permisos.PROPUESTA-NO-EJECUTADA.sql
+--   F1-products-C-sku-permanente.PROPUESTA-NO-EJECUTADA.sql
+--
+-- Orden y procedimiento: F1.1-PLAN-APLICACION.md
+-- =============================================================================

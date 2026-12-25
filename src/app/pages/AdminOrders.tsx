@@ -1,6 +1,5 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { useApp } from '../context/AppContext';
 import { mockOrders } from '../data/mock-data';
 import { Button } from '../components/ui/button';
 import { Badge } from '../components/ui/badge';
@@ -15,19 +14,10 @@ import {
 import { toast } from 'sonner';
 
 export function AdminOrders() {
-  const { currentUser } = useApp();
+  // El acceso lo controla RequireAdmin (verificación en el servidor).
   const navigate = useNavigate();
   const [selectedStatus, setSelectedStatus] = useState<string>('all');
 
-  useEffect(() => {
-    if (currentUser?.role !== "admin") {
-      navigate('/login');
-    }
-  }, [currentUser, navigate]);
-
-  if (currentUser?.role !== "admin") {
-    return null;
-  }
 
   const filteredOrders = selectedStatus === 'all' 
     ? mockOrders 

@@ -15,8 +15,11 @@ export interface Product {
   lengths?: number[]; // For necklaces (in cm)
   stock: number;
   active: boolean;
-  soldCount: number;
-  reviews: Review[];
+  /** SKU (product_code). Lo asigna la base de datos y no cambia. */
+  sku?: string | null;
+  /** Sin origen en la BD todavía (solo datos de ejemplo). */
+  soldCount?: number;
+  reviews?: Review[];
   targetGender: 'ella' | 'ellos' | 'babys' | 'unisex';
 }
 
@@ -35,7 +38,6 @@ export interface User {
   email: string;
   phone: string;
   address: string;
-  role?: "admin" | "cliente";
 }
 
 export interface CartItem {

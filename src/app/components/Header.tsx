@@ -1,6 +1,7 @@
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { Search, ShoppingCart, User, Menu, X } from 'lucide-react';
 import { useApp } from '../context/AppContext';
+import { useAuth } from '../context/AuthContext';
 import { useState } from 'react';
 import { Button } from './ui/button';
 import { Input } from './ui/input';
@@ -24,11 +25,12 @@ export function Header() {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
 
-  const isAdmin = currentUser?.role === "admin";
+  // Solo afecta a la navegación visible; los permisos reales los aplica el servidor.
+  const { isAdmin } = useAuth();
   const cartItemsCount = cart.reduce((sum, item) => sum + item.quantity, 0);
 
   const handleLogoClick = () => {
-  if (currentUser?.role === "admin") {
+  if (isAdmin) {
     navigate("/admin");
     return;
   }

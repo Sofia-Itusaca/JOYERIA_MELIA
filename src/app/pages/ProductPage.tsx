@@ -6,10 +6,7 @@ import { ShoppingCart, ArrowLeft, Star } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { Badge } from '../components/ui/badge';
 import { Product } from '../types';
-
-type ProductWithLegacyFields = Product & {
-  material?: string | null;
-};
+import { normalizeProduct, type ProductRow } from '../../lib/products';
 
 export function ProductPage() {
   const { id } = useParams();
@@ -17,36 +14,38 @@ export function ProductPage() {
   const { addToCart, currentUser, exchangeRate } = useApp();
   
   const [product, setProduct] = useState<Product | null>(null);
+  const [loadState, setLoadState] = useState<'loading' | 'ready' | 'unavailable'>('loading');
 
     useEffect(() => {
+      // Al cambiar de producto se vacía el anterior y se ignoran respuestas tardías,
+      // para no mostrar (ni añadir al carrito) tallas o precio de otro producto.
+      let cancelled = false;
       const fetchProduct = async () => {
+        setProduct(null);
+        setLoadState('loading');
         const { data, error } = await supabase
           .from('products')
           .select('*')
           .eq('id', id)
-          .single();
+          .maybeSingle();
+        if (cancelled) return;
 
-        if (data) {
-          const legacyMaterial = (data as ProductWithLegacyFields).material;
-          const normalizedProduct = {
-            ...data,
-            materials: Array.isArray(data.materials) && data.materials.length > 0
-              ? data.materials
-              : [{
-                  type: legacyMaterial || 'gold',
-                  images: data.image ? [data.image] : []
-                }],
-            sizes: Array.isArray(data.sizes) ? data.sizes : undefined,
-            lengths: Array.isArray(data.lengths) ? data.lengths : undefined
-          };
-
-          setProduct(normalizedProduct);
+        const normalized = data && !error ? normalizeProduct(data as ProductRow) : null;
+        // Un producto inactivo no se muestra ni se puede comprar desde su URL (R-6),
+        // tampoco cuando lo abre un administrador.
+        if (normalized && normalized.active) {
+          setProduct(normalized);
+          setLoadState('ready');
         } else {
           setProduct(null);
+          setLoadState('unavailable');
         }
       };
 
       fetchProduct();
+      return () => {
+        cancelled = true;
+      };
     }, [id]);
   
   const [selectedMaterial, setSelectedMaterial] = useState('');
@@ -67,8 +66,17 @@ export function ProductPage() {
   
   if (!product) {
   return (
-    <div className="min-h-screen flex items-center justify-center">
-      <p>Cargando producto...</p>
+    <div className="min-h-screen flex flex-col items-center justify-center gap-4">
+      {loadState === 'loading' ? (
+        <p role="status">Cargando producto...</p>
+      ) : (
+        <>
+          <p className="text-lg text-[#1a1f3a]">Este producto no está disponible.</p>
+          <Button onClick={() => navigate('/catalogo')} className="bg-[#5b4c9f] hover:bg-[#4a3d85]">
+            Volver al catálogo
+          </Button>
+        </>
+      )}
     </div>
   );
 }
