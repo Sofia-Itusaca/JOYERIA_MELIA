@@ -23,47 +23,10 @@ export function AdminOrders() {
     ? mockOrders 
     : mockOrders.filter(order => order.status === selectedStatus);
 
-  const getStatusColor = (status: string) => {
-    switch (status) {
-      case 'delivered':
-        return 'bg-green-100 text-green-800';
-      case 'processing':
-        return 'bg-blue-100 text-blue-800';
-      case 'shipped':
-        return 'bg-purple-100 text-purple-800';
-      case 'pending':
-        return 'bg-yellow-100 text-yellow-800';
-      case 'cancelled':
-        return 'bg-red-100 text-red-800';
-      default:
-        return 'bg-gray-100 text-gray-800';
-    }
-  };
-
-  const getStatusText = (status: string) => {
-    switch (status) {
-      case 'delivered':
-        return 'Entregado';
-      case 'processing':
-        return 'En proceso';
-      case 'shipped':
-        return 'Enviado';
-      case 'pending':
-        return 'Pendiente';
-      case 'cancelled':
-        return 'Cancelado';
-      default:
-        return status;
-    }
-  };
-
-  const handleStatusChange = (orderId: string, newStatus: string) => {
-    toast.success(`Estado del pedido actualizado a: ${getStatusText(newStatus)}`);
-  };
 
   const totalOrders = mockOrders.length;
-  const pendingOrders = mockOrders.filter(o => o.status === 'pending').length;
-  const processingOrders = mockOrders.filter(o => o.status === 'processing').length;
+  const pendingOrders = 0;
+const processingOrders = 0;
   const totalRevenue = mockOrders.reduce((sum, o) => sum + o.total, 0);
 
   return (
@@ -152,98 +115,136 @@ export function AdminOrders() {
           ) : (
             filteredOrders.map((order) => (
               <div key={order.id} className="bg-white rounded-lg p-6 shadow-sm">
-                <div className="flex flex-col lg:flex-row lg:items-start gap-6">
-                  {/* Order Info */}
-                  <div className="flex-1">
-                    <div className="flex items-start justify-between mb-4">
-                      <div>
-                        <h3 className="text-lg font-semibold text-[#1a1f3a] mb-1">
-                          Pedido #{order.id.slice(0, 8).toUpperCase()}
-                        </h3>
-                        <p className="text-sm text-gray-600">{order.date}</p>
-                      </div>
-                      <Badge className={getStatusColor(order.status)}>
-                        {getStatusText(order.status)}
-                      </Badge>
-                    </div>
+                <div className="flex flex-col md:flex-row md:items-start gap-6">
+                  
+                  {/* Order Content */}
+<div className="w-full">
 
-                    {/* Customer Info */}
-                    <div className="grid md:grid-cols-3 gap-4 mb-4 p-4 bg-[#f5f5f7] rounded-lg">
-                      <div>
-                        <p className="text-xs text-gray-600 mb-1">Cliente</p>
-                        <p className="font-medium text-[#1a1f3a]">{order.userName}</p>
-                      </div>
-                      <div>
-                        <p className="text-xs text-gray-600 mb-1">Teléfono</p>
-                        <p className="font-medium text-[#1a1f3a]">{order.userPhone}</p>
-                      </div>
-                      <div>
-                        <p className="text-xs text-gray-600 mb-1">Dirección</p>
-                        <p className="font-medium text-[#1a1f3a]">{order.userAddress}</p>
-                      </div>
-                    </div>
+  {/* Encabezado del pedido */}
+    <div className="flex items-start justify-between mb-4">
+    <div>
+      <h3 className="text-lg font-semibold text-[#1a1f3a] mb-1">
+        Pedido #{order.id.slice(0, 8).toUpperCase()}
+      </h3>
 
-                    {/* Order Items */}
-                    <div className="space-y-3">
-                      <h4 className="font-semibold text-[#1a1f3a]">Productos</h4>
-                      {order.items.map((item, index) => (
-                        <div key={index} className="flex items-center gap-4">
-                          <img
-                            src={item.product.materials[0].images[0]}
-                            alt={item.product.name}
-                            className="w-16 h-16 object-cover rounded"
-                          />
-                          <div className="flex-1">
-                            <p className="font-medium text-[#1a1f3a]">{item.product.name}</p>
-                            <p className="text-sm text-gray-600 capitalize">
-                              {item.selectedMaterial.replace('-', ' ')}
-                              {item.selectedSize && ` • Talla ${item.selectedSize}`}
-                              {item.selectedLength && ` • ${item.selectedLength}cm`}
-                            </p>
-                            <p className="text-sm text-gray-600">Cantidad: {item.quantity}</p>
-                          </div>
-                          <p className="font-semibold text-[#5b4c9f]">
-                            ${(item.product.price * item.quantity).toLocaleString()}
-                          </p>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
+      <p className="text-sm text-gray-600">
+        {order.date}
+      </p>
+    </div>
 
-                  {/* Actions */}
-                  <div className="lg:w-64 space-y-4">
-                    <div className="p-4 bg-[#f5f5f7] rounded-lg">
-                      <p className="text-sm text-gray-600 mb-1">Total del pedido</p>
-                      <p className="text-2xl font-bold text-[#5b4c9f]">
-                        ${order.total.toLocaleString()}
-                      </p>
-                    </div>
+    {/* Estados del pedido */}
+    <div className="flex items-center gap-2">
+      <Badge className="bg-green-100 text-green-800">
+        Pagado
+      </Badge>
 
-                    <div>
-                      <label className="text-sm font-medium text-[#1a1f3a] mb-2 block">
-                        Cambiar estado
-                      </label>
-                      <Select
-                        defaultValue={order.status}
-                        onValueChange={(value) => handleStatusChange(order.id, value)}
-                      >
-                        <SelectTrigger>
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="pending">Pendiente</SelectItem>
-                          <SelectItem value="processing">En proceso</SelectItem>
-                          <SelectItem value="shipped">Enviado</SelectItem>
-                          <SelectItem value="delivered">Entregado</SelectItem>
-                          <SelectItem value="cancelled">Cancelado</SelectItem>
-                        </SelectContent>
-                      </Select>
-                    </div>
+      <Badge className="bg-gray-100 text-gray-800">
+        Recojo en tienda
+      </Badge>
+    </div>
+  </div>
 
-                    <Button variant="outline" className="w-full">
-                      Ver detalles completos
-                    </Button>
-                  </div>
+  {/* Información del cliente - ANCHO COMPLETO */}
+  <div className="grid md:grid-cols-3 gap-4 mb-6 p-4 bg-[#f5f5f7] rounded-lg">
+    
+    <div>
+      <p className="text-xs text-gray-600 mb-1">
+        Cliente
+      </p>
+
+      <p className="font-medium text-[#1a1f3a]">
+        {order.userName}
+      </p>
+    </div>
+
+    <div>
+      <p className="text-xs text-gray-600 mb-1">
+        Teléfono
+      </p>
+
+      <p className="font-medium text-[#1a1f3a]">
+        {order.userPhone}
+      </p>
+    </div>
+
+    <div>
+      <p className="text-xs text-gray-600 mb-1">
+        Dirección
+      </p>
+
+      <p className="font-medium text-[#1a1f3a]">
+        {order.userAddress}
+      </p>
+    </div>
+
+  </div>
+
+  {/* Productos + Total */}
+  <div className="grid md:grid-cols-[1fr_260px] gap-6 items-end">
+
+    {/* PRODUCTOS */}
+    <div className="space-y-3">
+
+      <h4 className="font-semibold text-[#1a1f3a]">
+        Productos
+      </h4>
+
+      {order.items.map((item, index) => (
+        <div
+          key={index}
+          className="flex items-center gap-4"
+        >
+
+          <img
+            src={item.product.materials[0].images[0]}
+            alt={item.product.name}
+            className="w-16 h-16 object-cover rounded"
+          />
+
+          <div className="flex-1">
+
+            <p className="font-medium text-[#1a1f3a]">
+              {item.product.name}
+            </p>
+
+            <p className="text-sm text-gray-600 capitalize">
+              {item.selectedMaterial.replace('-', ' ')}
+
+              {item.selectedSize &&
+                ` • Talla ${item.selectedSize}`}
+
+              {item.selectedLength &&
+                ` • ${item.selectedLength}cm`}
+            </p>
+
+            <p className="text-sm text-gray-600">
+              Cantidad: {item.quantity}
+            </p>
+
+          </div>
+
+        </div>
+      ))}
+
+    </div>
+
+    {/* TOTAL */}
+    <div className="p-4 bg-[#f5f5f7] rounded-lg w-fit min-w-[100px] max-w-full ml-auto">
+
+      <p className="text-sm text-gray-600 mb-1">
+        Total
+      </p>
+
+      <p className="text-2xl font-bold text-[#5b4c9f]">
+        ${order.total.toLocaleString()}
+      </p>
+
+    </div>
+
+  </div>
+
+</div>
+
                 </div>
               </div>
             ))

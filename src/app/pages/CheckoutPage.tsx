@@ -6,23 +6,83 @@ import { Input } from '../components/ui/input';
 import { Label } from '../components/ui/label';
 import { ArrowLeft, Package, CreditCard } from 'lucide-react';
 import { toast } from 'sonner';
+import { supabase } from '../../lib/supabase';
 
 export function CheckoutPage() {
   const { currentUser, cart, clearCart } = useApp();
   const navigate = useNavigate();
-  
-  const subtotal = cart.reduce((sum, item) => sum + item.product.price * item.quantity, 0);
-  const shipping = subtotal > 5000 ? 0 : 200;
+  const [deliveryMethod, setDeliveryMethod] = useState<'pickup' | 'delivery'>('pickup');
+
+  const subtotal = cart.reduce(
+    (sum, item) => sum + item.product.price * item.quantity,
+    0
+  );
+
+  const shipping =
+    deliveryMethod === 'pickup'
+      ? 0
+      : subtotal > 5000
+        ? 0
+        : 200;
+
   const total = subtotal + shipping;
 
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    
-    // Simulate order creation
+const handleSubmit = async (e: React.FormEvent) => {
+  e.preventDefault();
+
+  if (!currentUser) {
+    toast.error('Debes iniciar sesión para realizar una compra');
+    navigate('/login');
+    return;
+  }
+
+  try {
+    // 1. Crear el pedido
+    const { data: order, error: orderError } = await supabase
+      .from('pedidos')
+      .insert({
+        user_id: currentUser.id,
+        total: total,
+        status: 'paid',
+        delivery_method: deliveryMethod,
+      })
+      .select()
+      .single();
+
+    if (orderError) {
+      console.error('Error creando pedido:', orderError);
+      toast.error('No se pudo crear el pedido');
+      return;
+    }
+
+    // 2. Guardar los productos del pedido
+    const orderProducts = cart.map((item) => ({
+      order_id: order.id,
+      product_id: item.productId,
+      quantity: item.quantity,
+      price: item.product.price,
+    }));
+
+    const { error: productsError } = await supabase
+      .from('pedidos_producto')
+      .insert(orderProducts);
+
+    if (productsError) {
+      console.error('Error guardando productos:', productsError);
+      toast.error('El pedido se creó, pero hubo un problema guardando los productos');
+      return;
+    }
+
+    // 3. Todo salió correctamente
     toast.success('¡Pedido realizado con éxito!');
+
     clearCart();
     navigate('/');
-  };
+  } catch (error) {
+    console.error('Error inesperado:', error);
+    toast.error('Ocurrió un error al procesar el pedido');
+  }
+};
 
   const [showConfirmData, setShowConfirmData] = useState(false);
 
@@ -55,6 +115,86 @@ export function CheckoutPage() {
         </Button>
 
         <h1 className="text-2xl md:text-3xl font-bold text-[#1a1f3a] mb-4">Finalizar Compra</h1>
+
+        <div className="bg-white rounded-lg p-6 shadow-sm mb-6">
+          <h2 className="text-xl font-semibold text-[#1a1f3a] mb-6">
+            Forma de entrega
+          </h2>
+
+          <div className="grid md:grid-cols-2 gap-4">
+
+            {/* RECOJO EN TIENDA */}
+            <button
+              type="button"
+              onClick={() => setDeliveryMethod('pickup')}
+              className={`text-left border rounded-lg p-4 transition ${
+                deliveryMethod === 'pickup'
+                  ? 'border-[#5b4c9f] bg-[#f5f3fb]'
+                  : 'border-gray-200 bg-white'
+              }`}
+            >
+              <div className="flex items-center gap-3">
+                <div
+                  className={`w-5 h-5 rounded-full border-2 flex items-center justify-center ${
+                    deliveryMethod === 'pickup'
+                      ? 'border-[#5b4c9f]'
+                      : 'border-gray-300'
+                  }`}
+                >
+                  {deliveryMethod === 'pickup' && (
+                    <div className="w-2.5 h-2.5 rounded-full bg-[#5b4c9f]" />
+                  )}
+                </div>
+
+                <div>
+                  <p className="font-semibold text-[#1a1f3a]">
+                    🏪 Recojo en tienda
+                  </p>
+
+                  <p className="text-sm text-gray-500 mt-1">
+                    Recoge tu pedido directamente en nuestra tienda.
+                  </p>
+                </div>
+              </div>
+            </button>
+
+            {/* DELIVERY */}
+            <button
+              type="button"
+              onClick={() => setDeliveryMethod('delivery')}
+              className={`text-left border rounded-lg p-4 transition ${
+                deliveryMethod === 'delivery'
+                  ? 'border-[#5b4c9f] bg-[#f5f3fb]'
+                  : 'border-gray-200 bg-white'
+              }`}
+            >
+              <div className="flex items-center gap-3">
+                <div
+                  className={`w-5 h-5 rounded-full border-2 flex items-center justify-center ${
+                    deliveryMethod === 'delivery'
+                      ? 'border-[#5b4c9f]'
+                      : 'border-gray-300'
+                  }`}
+                >
+                  {deliveryMethod === 'delivery' && (
+                    <div className="w-2.5 h-2.5 rounded-full bg-[#5b4c9f]" />
+                  )}
+                </div>
+
+                <div>
+                  <p className="font-semibold text-[#1a1f3a]">
+                    🚚 Delivery
+                  </p>
+
+                  <p className="text-sm text-gray-500 mt-1">
+                    Recibe tu pedido en la dirección registrada.
+                  </p>
+                </div>
+              </div>
+            </button>
+
+          </div>
+        </div>
 
             <div className="bg-white rounded-lg p-6 shadow-sm">
               <h2 className="text-xl font-semibold text-[#1a1f3a] mb-6 flex items-center">
@@ -192,9 +332,28 @@ export function CheckoutPage() {
                 </h2>
 
                 <div className="space-y-2 mb-6">
-                <p><strong>Nombre:</strong> {currentUser?.name}</p>
-                <p><strong>Teléfono:</strong> {currentUser?.phone}</p>
-                <p><strong>Dirección:</strong> {currentUser?.address}</p>
+                <div className="space-y-2 mb-6">
+                  <p>
+                    <strong>Nombre:</strong> {currentUser?.name}
+                  </p>
+
+                  <p>
+                    <strong>Teléfono:</strong> {currentUser?.phone}
+                  </p>
+
+                  <p>
+                    <strong>Forma de entrega:</strong>{' '}
+                    {deliveryMethod === 'pickup'
+                      ? '🏪 Recojo en tienda'
+                      : '🚚 Delivery'}
+                  </p>
+
+                  {deliveryMethod === 'delivery' && (
+                    <p>
+                      <strong>Dirección:</strong> {currentUser?.address}
+                    </p>
+                  )}
+                </div>
                 </div>
 
                 <div className="flex gap-3">

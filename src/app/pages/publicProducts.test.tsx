@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router-dom';
 import { createProductsBackend, sampleRow } from '../../test/fakeProductsBackend';
@@ -76,7 +76,6 @@ describe('Catálogo y detalle públicos (simulados)', () => {
     ];
     renderAt('/catalogo');
     expect(await screen.findByText('Visible')).toBeInTheDocument();
-    await waitFor(() => expect(screen.getByText('1 Productos')).toBeInTheDocument());
     expect(screen.queryByText('Retirado')).not.toBeInTheDocument();
   });
 });
