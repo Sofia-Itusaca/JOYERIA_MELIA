@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useApp } from '../context/AppContext';
 import { Button } from '../components/ui/button';
@@ -9,7 +9,8 @@ import { ArrowLeft, Save } from 'lucide-react';
 import { toast } from 'sonner';
 
 export function AdminAboutPage() {
-  const { currentUser, storeInfo, updateStoreInfo } = useApp();
+  // El acceso lo controla RequireAdmin (verificación en el servidor).
+  const { storeInfo, updateStoreInfo } = useApp();
   const navigate = useNavigate();
   
   const [isEditing, setIsEditing] = useState(false);
@@ -31,15 +32,6 @@ export function AdminAboutPage() {
   storeInfo.storeImages
   );
 
-  useEffect(() => {
-    if (currentUser?.role !== "admin") {
-      navigate('/login');
-    }
-  }, [currentUser, navigate]);
-
-  if (currentUser?.role !== "admin") {
-    return null;
-  }
 
   const handleSave = () => {
     const updatedStoreInfo = {

@@ -7,26 +7,8 @@ import { supabase } from '../../lib/supabase';
 import { ShoppingCart, Search } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { Product } from '../types';
-
-type ProductWithLegacyFields = Product & {
-  material?: string | null;
-};
-
-const normalizeProduct = (product: ProductWithLegacyFields): Product => {
-  const materials = Array.isArray(product.materials) && product.materials.length > 0
-    ? product.materials
-    : [{
-        type: product.material || 'gold',
-        images: product.image ? [product.image] : []
-      }];
-
-  return {
-    ...product,
-    materials,
-    sizes: Array.isArray(product.sizes) ? product.sizes : undefined,
-    lengths: Array.isArray(product.lengths) ? product.lengths : undefined
-  };
-};
+// Conversión común fila -> Product (tallas/largos desde las columnas reales).
+import { normalizeProduct, type ProductRow } from '../../lib/products';
 
 const categories = [
   { value: 'all', label: 'Todos' },
@@ -80,13 +62,11 @@ export function CatalogPage() {
       .from('products')
       .select('*')
 
-    if (data) {
-      setProducts(data.map(normalizeProduct))
+    if (data && !error) {
+      setProducts((data as ProductRow[]).map(normalizeProduct))
     } else {
       setProducts([])
     }
-
-    console.log(data)
   }
 
   fetchProducts()

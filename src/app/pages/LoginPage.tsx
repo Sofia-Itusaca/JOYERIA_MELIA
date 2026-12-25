@@ -1,56 +1,55 @@
 import { useState, useEffect } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
-import { useApp } from '../context/AppContext';
+import { useNavigate, useLocation, Link } from 'react-router-dom';
+import { useAuth } from '../context/AuthContext';
 import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
 import { Label } from '../components/ui/label';
 import { toast } from 'sonner';
-import { supabase } from '../../lib/supabase'
 import { Eye, EyeOff } from "lucide-react";
 
 export function LoginPage() {
   const navigate = useNavigate();
-  const { updateUser, currentUser } = useApp();
+  const location = useLocation();
+  const { session, adminStatus, signIn } = useAuth();
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+  const [formError, setFormError] = useState<string | null>(null);
 
   const [showPassword, setShowPassword] = useState(false);
 
+  // Con sesión activa, se redirige cuando el servidor ya resolvió el permiso.
   useEffect(() => {
-    if (!currentUser) return;
+    if (!session) return;
+    if (adminStatus === 'checking' || adminStatus === 'unknown') return;
 
-    if (currentUser.role === "admin") {
-      navigate('/admin');
+    if (adminStatus === 'admin') {
+      const from = (location.state as { from?: string } | null)?.from;
+      navigate(from && from.startsWith('/admin') ? from : '/admin', { replace: true });
     } else {
-      navigate('/');
+      navigate('/', { replace: true });
     }
-  }, [currentUser]);
+  }, [session, adminStatus, navigate, location.state]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (submitting) return;
 
-    const { data, error } = await supabase
-      .from('users')
-      .select('*')
-      .eq('email', email)
-      .eq('password', password)
-      .single();
+    setSubmitting(true);
+    setFormError(null);
+    const result = await signIn(email, password);
+    setSubmitting(false);
 
-    console.log("ROL:", data?.role)
+    if (!result.ok) {
+      setFormError(result.message);
+      toast.error(result.message);
+      return;
+    }
 
-    if (error || !data) {
-  console.error(error);
-  toast.error('Email o contraseña incorrectos');
-  return;
-}
-
-    localStorage.setItem('joyasMeliaUser', JSON.stringify(data));
-    updateUser(data);
-
+    setPassword('');
     toast.success('¡Bienvenido de vuelta!');
-
-};
+  };
   return (
     <div className="min-h-[calc(100vh-120px)] bg-[#f5f5f7] flex items-start justify-center px-4 pt-6 pb-16">
       <div className="w-full max-w-md">
@@ -91,6 +90,7 @@ export function LoginPage() {
                 <button
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
+                  aria-label={showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}
                   className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-500"
                 >
                   {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
@@ -98,11 +98,18 @@ export function LoginPage() {
               </div>
             </div>
 
+            {formError && (
+              <p role="alert" className="text-sm text-red-600">
+                {formError}
+              </p>
+            )}
+
             <Button
               type="submit"
+              disabled={submitting}
               className="w-full bg-[#5b4c9f] hover:bg-[#4a3d85] text-white h-11"
             >
-              Iniciar Sesión
+              {submitting ? 'Iniciando sesión…' : 'Iniciar Sesión'}
             </Button>
           </form>
 

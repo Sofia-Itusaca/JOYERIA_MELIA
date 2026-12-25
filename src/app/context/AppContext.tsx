@@ -1,18 +1,22 @@
-import { createContext, useContext, useState, ReactNode, useEffect } from 'react';
+import { createContext, useContext, useState, ReactNode, useEffect, useMemo } from 'react';
 import { User, CartItem, Product, StoreInfo } from '../types';
-import { mockUsers, mockStoreInfo } from '../data/mock-data';
+import { mockStoreInfo } from '../data/mock-data';
 import { toast } from "sonner";
 import { getDollarRateToday } from "../../lib/exchange";
-import { supabase } from "../../lib/supabase";
+import { useAuth } from "./AuthContext";
 
 interface AppContextType {
+/**
+ * Datos de presentación del usuario autenticado, derivados de la sesión de
+ * Supabase Auth (correo) y de public.profiles (nombre, teléfono).
+ * No se persiste en localStorage y no contiene roles: para permisos usar
+ * useAuth().isAdmin, que se verifica en el servidor.
+ */
 currentUser: User | null;
 cart: CartItem[];
 isCartOpen: boolean;
 storeInfo: StoreInfo;
-login: (email: string, password: string) => boolean;
-logout: () => void;
-register: (name: string, email: string, password: string, phone: string, address: string) => boolean;
+logout: () => Promise<void>;
 addToCart: (product: Product, material: string, size?: string, length?: number) => void;
 removeFromCart: (
   productId: string,
@@ -25,7 +29,8 @@ clearCart: () => void;
 toggleCart: () => void;
 closeCart: () => void;
 updateStoreInfo: (info: StoreInfo) => void;
-updateUser: (user: User) => Promise<void>;
+/** Actualiza nombre y teléfono en public.profiles. Devuelve true si se guardó. */
+updateUser: (user: User) => Promise<boolean>;
 exchangeRate: number;
 }
 
@@ -44,66 +49,39 @@ export function AppProvider({ children }: { children: ReactNode }) {
 }, []);
 
 
-const [currentUser, setCurrentUser] = useState<User | null>(null);
+const { session, email, profile, signOut, updateProfile } = useAuth();
+
+const currentUser = useMemo<User | null>(() => {
+  if (!session) return null;
+  return {
+    id: session.user.id,
+    name: profile?.name ?? '',
+    email: email ?? '',
+    phone: profile?.phone ?? '',
+    // PENDIENTE: no existe columna de dirección en public.profiles.
+    address: '',
+  };
+}, [session, email, profile]);
+
 const [cart, setCart] = useState<CartItem[]>([]);
 const [isCartOpen, setIsCartOpen] = useState(false);
 const [storeInfo, setStoreInfo] = useState<StoreInfo>(mockStoreInfo);
 
-// Load from localStorage
+// Load cart from localStorage
+// (el usuario ya no se guarda aquí: la sesión la gestiona Supabase Auth)
 useEffect(() => {
-const savedUser = localStorage.getItem('joyasMeliaUser');
 const savedCart = localStorage.getItem('joyasMeliaCart');
-
-
-if (savedUser) {
-  setCurrentUser(JSON.parse(savedUser));
-}
 if (savedCart) {
   setCart(JSON.parse(savedCart));
 }
-
-
 }, []);
-
-// Save user
-useEffect(() => {
-if (currentUser) {
-localStorage.setItem('joyasMeliaUser', JSON.stringify(currentUser));
-} else {
-localStorage.removeItem('joyasMeliaUser');
-}
-}, [currentUser]);
 
 // Save cart
 useEffect(() => {
 localStorage.setItem('joyasMeliaCart', JSON.stringify(cart));
 }, [cart]);
 
-const login = (email: string, password: string): boolean => {
-const user = mockUsers.find(u => u.email === email);
-if (user) {
-setCurrentUser(user);
-return true;
-}
-return false;
-};
-
-const logout = () => {
-setCurrentUser(null);
-};
-
-const register = (name: string, email: string, password: string, phone: string, address: string): boolean => {
-const newUser: User = {
-id: `user${Date.now()}`,
-name,
-email,
-phone,
-address,
-role: "cliente"
-};
-setCurrentUser(newUser);
-return true;
-};
+const logout = () => signOut();
 
 const addToCart = (product: Product, material: string, size?: string, length?: number) => {
 
@@ -212,24 +190,15 @@ const updateStoreInfo = (info: StoreInfo) => {
 setStoreInfo(info);
 };
 
-  const updateUser = async (user: User) => {
-    const { error } = await supabase
-      .from('users')
-      .update({
-        name: user.name,
-        phone: user.phone,
-        address: user.address,
-      })
-      .eq('id', user.id);
-
-    if (error) {
-      console.error(error);
-      toast.error("Error actualizando usuario");
-      return;
+  const updateUser = async (user: User): Promise<boolean> => {
+    // Solo name y phone: authenticated no tiene permiso sobre otras columnas.
+    const result = await updateProfile({ name: user.name, phone: user.phone });
+    if (!result.ok) {
+      toast.error(result.message);
+      return false;
     }
-
-    setCurrentUser(user);
     toast.success("Perfil actualizado");
+    return true;
   };
 
 return (
@@ -238,9 +207,7 @@ currentUser,
 cart,
 isCartOpen,
 storeInfo,
-login,
 logout,
-register,
 addToCart,
 removeFromCart,
 updateCartQuantity,

@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useApp } from '../context/AppContext';
+import { useAuth } from '../context/AuthContext';
 import { Button } from '../components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../components/ui/tabs';
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/card';
@@ -13,22 +14,44 @@ import { useLocation } from "react-router-dom";
 
 export function ProfilePage() {
   const { currentUser, logout, updateUser } = useApp();
+  const { initializing, isAdmin } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
 
+  // Todos los hooks van antes de cualquier return condicional (reglas de hooks).
+  const [showEdit, setShowEdit] = useState(
+    location.search.includes("edit=true")
+  );
+  const [saving, setSaving] = useState(false);
+  const [formData, setFormData] = useState({ name: '', phone: '' });
+
   useEffect(() => {
-    if (!currentUser) {
+    if (!initializing && !currentUser) {
       navigate('/login');
     }
-  }, [currentUser, navigate]);
+  }, [initializing, currentUser, navigate]);
+
+  // Al abrir el editor se cargan los valores actuales del perfil.
+  useEffect(() => {
+    if (showEdit && currentUser) {
+      setFormData({ name: currentUser.name, phone: currentUser.phone });
+    }
+  }, [showEdit, currentUser?.name, currentUser?.phone]);
 
   if (!currentUser) {
     return null;
   }
 
-  const handleLogout = () => {
-    logout();
+  const handleLogout = async () => {
+    await logout();
     navigate('/');
+  };
+
+  const handleSave = async () => {
+    setSaving(true);
+    const ok = await updateUser({ ...currentUser, ...formData });
+    setSaving(false);
+    if (ok) setShowEdit(false);
   };
 
   const userOrders = mockOrders.filter(order => order.userId === currentUser.id);
@@ -67,16 +90,6 @@ export function ProfilePage() {
     }
   };
 
-    const [showEdit, setShowEdit] = useState(
-  location.search.includes("edit=true")
-  );
-
-    const [formData, setFormData] = useState({
-      name: currentUser.name,
-      email: currentUser.email,
-      phone: currentUser.phone,
-      address: currentUser.address
-    });
   return (
     <div className="min-h-screen bg-[#f5f5f7]">
       <div className="max-w-6xl mx-auto px-4 py-8">
@@ -100,7 +113,7 @@ export function ProfilePage() {
               Información
             </TabsTrigger>
 
-            {currentUser?.role !== "admin" && (
+            {!isAdmin && (
               <>
                 <TabsTrigger value="orders">
                   <Package className="w-4 h-4 mr-2" />
@@ -144,13 +157,13 @@ export function ProfilePage() {
                   </div>
                   <div>
                     <p className="text-sm text-gray-600 mb-1">Tipo de cuenta</p>
-                    <Badge className={currentUser.role === "admin" ? 'bg-[#5b4c9f]' : 'bg-gray-500'}>
-                        {currentUser.role === "admin" ? 'Administrador' : 'Cliente'}
+                    <Badge className={isAdmin ? 'bg-[#5b4c9f]' : 'bg-gray-500'}>
+                        {isAdmin ? 'Administrador' : 'Cliente'}
                       </Badge>
                   </div>
                 </div>
 
-                {currentUser.role === "admin" && (
+                {isAdmin && (
                   <div className="mt-6 pt-6 border-t border-border">
                     <Button
                       onClick={() => navigate('/admin')}
@@ -247,7 +260,8 @@ export function ProfilePage() {
                 <div className="space-y-4">
                   <div>
                     <p className="text-sm text-gray-600 mb-1">Dirección registrada</p>
-                    <p className="font-medium text-[#1a1f3a]">{currentUser.address}</p>
+                    {/* PENDIENTE: no existe todavía un almacenamiento de direcciones para cuentas de Supabase Auth. */}
+                    <p className="font-medium text-gray-500">Aún no disponible</p>
                   </div>
                   <div>
                     <p className="text-sm text-gray-600 mb-1">Teléfono de contacto</p>
@@ -285,12 +299,12 @@ export function ProfilePage() {
                   }
                 />
 
+                {/* El correo pertenece a la cuenta de Supabase Auth y no se edita aquí. */}
                 <Input
-                  placeholder="Email"
-                  value={formData.email}
-                  onChange={(e) =>
-                    setFormData({ ...formData, email: e.target.value })
-                  }
+                  aria-label="Email"
+                  value={currentUser.email}
+                  readOnly
+                  disabled
                 />
 
                 <Input
@@ -301,26 +315,12 @@ export function ProfilePage() {
                   }
                 />
 
-                <Input
-                  placeholder="Dirección"
-                  value={formData.address}
-                  onChange={(e) =>
-                    setFormData({ ...formData, address: e.target.value })
-                  }
-                />
-
                 <Button
                   className="w-full bg-[#5b4c9f]"
-                  onClick={() => {
-                    updateUser({
-                      ...currentUser,
-                      ...formData
-                    });
-
-                    setShowEdit(false);
-                  }}
+                  disabled={saving}
+                  onClick={() => void handleSave()}
                 >
-                  Guardar
+                  {saving ? 'Guardando…' : 'Guardar'}
                 </Button>
 
               </div>

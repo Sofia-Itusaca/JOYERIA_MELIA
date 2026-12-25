@@ -14,6 +14,7 @@ import { AdminOrders } from "./pages/AdminOrders";
 import { AdminCreateProduct } from "./pages/AdminCreateProduct";
 import { AdminAboutPage } from "./pages/AdminAboutPage";
 import { NotFound } from "./pages/NotFound";
+import { RequireAdmin } from "./auth/RequireAdmin";
 
 export const router = createHashRouter([
 {
@@ -28,11 +29,18 @@ export const router = createHashRouter([
     { path: "login", element: <LoginPage /> },
     { path: "registro", element: <RegisterPage /> },
     { path: "perfil", element: <ProfilePage /> },
-    { path: "admin", element: <AdminDashboard /> },
-    { path: "admin/producto/:id", element: <AdminProductDetail /> },
-    { path: "admin/pedidos", element: <AdminOrders /> },
-    { path: "admin/crear-producto", element: <AdminCreateProduct /> },
-    { path: "admin/sobre-nosotros", element: <AdminAboutPage /> },
+    {
+      // Rutas administrativas: solo se renderizan si el servidor confirma
+      // current_user_is_admin() para la sesión actual.
+      element: <RequireAdmin />,
+      children: [
+        { path: "admin", element: <AdminDashboard /> },
+        { path: "admin/producto/:id", element: <AdminProductDetail /> },
+        { path: "admin/pedidos", element: <AdminOrders /> },
+        { path: "admin/crear-producto", element: <AdminCreateProduct /> },
+        { path: "admin/sobre-nosotros", element: <AdminAboutPage /> },
+      ],
+    },
     { path: "*", element: <NotFound /> },
     ],
 },
