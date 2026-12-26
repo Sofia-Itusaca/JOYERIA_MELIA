@@ -29,3 +29,13 @@ dist
 *.local
 .DS_Store
 Thumbs.db
+
+# Evidencias visuales: se conservan solo en local (capturas y ZIP pesados).
+# Se versionan únicamente las cuatro imágenes enlazadas desde la documentación.
+/evidencias-visual-actuales/*
+!/evidencias-visual-actuales/validacion-real-imagenes/
+/evidencias-visual-actuales/validacion-real-imagenes/*
+!/evidencias-visual-actuales/validacion-real-imagenes/lenta-390-placeholders-2551ms.png
+!/evidencias-visual-actuales/validacion-real-imagenes/lenta-390-parcial-6601ms.png
+!/evidencias-visual-actuales/validacion-real-imagenes/error-simulado-390.png
+!/evidencias-visual-actuales/validacion-real-imagenes/error-simulado-1280.png

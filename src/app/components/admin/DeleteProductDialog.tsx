@@ -42,8 +42,8 @@ export function DeleteProductDialog({ open, onOpenChange, productName, sku, busy
         onInteractOutside={(e) => busy && e.preventDefault()}
       >
         <DialogHeader>
-          <DialogTitle className="flex items-center gap-2 text-red-700">
-            <AlertTriangle className="w-5 h-5" aria-hidden />
+          <DialogTitle className="flex items-center gap-2.5 !text-jm-danger">
+            <span className="grid size-9 place-items-center rounded-full bg-jm-danger-soft"><AlertTriangle className="size-[18px]" aria-hidden /></span>
             Eliminar permanentemente
           </DialogTitle>
           <DialogDescription>
@@ -52,24 +52,28 @@ export function DeleteProductDialog({ open, onOpenChange, productName, sku, busy
           </DialogDescription>
         </DialogHeader>
 
-        <dl className="rounded-md border border-red-200 bg-red-50 p-3 text-sm">
+        <dl className="space-y-1 rounded-2xl border border-jm-danger/20 bg-jm-danger-soft p-4 text-sm">
           <div className="flex gap-2">
-            <dt className="text-gray-600">Producto:</dt>
+            <dt className="text-jm-muted-strong">Producto:</dt>
             <dd className="font-semibold" data-testid="delete-product-name">{productName || '(sin nombre)'}</dd>
           </div>
           <div className="flex gap-2">
-            <dt className="text-gray-600">SKU:</dt>
+            <dt className="text-jm-muted-strong">SKU:</dt>
             <dd className="font-semibold" data-testid="delete-product-sku">{sku ?? '—'}</dd>
           </div>
         </dl>
 
-        <p className="text-sm text-gray-700">
+        <p className="text-sm text-jm-muted-strong">
           Las imágenes que solo usa este producto se borrarán del almacenamiento; las compartidas con otros productos y
-          las externas se conservan. No se puede eliminar un producto que aparece en pedidos.
+          las externas se conservan.
+        </p>
+        <p className="text-sm text-jm-muted-strong" data-testid="delete-history-note">
+          Las ventas registradas no se borran ni se modifican: cada línea de pedido conserva el nombre, el SKU, la cantidad
+          y el precio de la venta, y los totales no cambian.
         </p>
 
         <div className="space-y-2">
-          <label htmlFor="delete-confirmation" className="text-sm font-medium">
+          <label htmlFor="delete-confirmation" className="text-sm font-medium text-jm-text">
             Escribe <strong>{DELETE_CONFIRMATION_WORD}</strong> para confirmar
           </label>
           <Input
@@ -83,7 +87,7 @@ export function DeleteProductDialog({ open, onOpenChange, productName, sku, busy
         </div>
 
         {error && (
-          <p role="alert" className="text-sm text-red-700">
+          <p role="alert" className="rounded-xl bg-jm-danger-soft px-3.5 py-2.5 text-sm text-jm-danger">
             {error}
           </p>
         )}
@@ -93,7 +97,7 @@ export function DeleteProductDialog({ open, onOpenChange, productName, sku, busy
             Cancelar
           </Button>
           <Button
-            className="bg-red-600 text-white hover:bg-red-700"
+            variant="destructive"
             disabled={!matches || busy}
             onClick={() => matches && !busy && onConfirm(text)}
           >

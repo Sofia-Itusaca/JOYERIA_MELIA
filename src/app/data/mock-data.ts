@@ -1,3 +1,4 @@
+import { STORE_WHATSAPP } from '../config/storeContact';
 import { Product, User, Order, StoreInfo } from '../types';
 
 export const mockProducts: Product[] = [
@@ -375,21 +376,15 @@ export const mockOrders: Order[] = [
 
 export const mockStoreInfo: StoreInfo = {
   welcomeTitle: 'Bienvenidos a Joyas Meliá',
-  welcomeText: 'Desde 1985, creamos joyas que cuentan historias. Cada pieza es una obra de arte diseñada con pasión y dedicación.',
-  aboutText: 'En Joyas Meliá, nos especializamos en la creación de joyas premium con los mejores materiales del mercado. Nuestro compromiso es ofrecer piezas únicas que perduren en el tiempo, acompañando los momentos más especiales de tu vida.',
-  materialsText: 'Trabajamos exclusivamente con acero inoxidable premium, oro de 18k, plata 925, oro rosa y piedras preciosas certificadas. Cada joya pasa por rigurosos controles de calidad para garantizar su durabilidad y belleza.',
-  storeImages: [
-    'https://images.unsplash.com/photo-1774110073583-2475ab5ed8b2?w=800',
-    'https://images.unsplash.com/photo-1766524555120-9c2e886c72f5?w=800',
-    'https://images.unsplash.com/photo-1765031069580-1ee9543c288f?w=800'
-  ],
-  address: 'Calle de la Joyería 45, Madrid, España',
-  phone: '+34 91 234 5678',
-  whatsapp: '+34 612 345 678',
+  // Solo información verificable desde el propio catálogo (categorías y materiales).
+  welcomeText: 'Anillos, collares, pulseras, aretes y relojes en oro 18k, plata 925, oro rosa y acero inoxidable.',
+  materialsText: 'Trabajamos con oro de 18k, plata 925, oro rosa y acero inoxidable.',
+  // Datos de contacto: vacíos hasta disponer de los reales. Las vistas ocultan
+  // cada dato (y su sección) cuando está vacío; no usar valores de ejemplo.
+  address: '',
+  phone: '',
+  // PENDIENTE: número del dueño (ver src/app/config/storeContact.ts).
+  whatsapp: STORE_WHATSAPP,
   schedule: 'Lunes a Sábado: 10:00 - 20:00',
-  socialMedia: {
-    facebook: 'https://facebook.com/joyasmelia',
-    instagram: 'https://instagram.com/joyasmelia',
-    twitter: 'https://twitter.com/joyasmelia'
-  }
+  socialMedia: {}
 };

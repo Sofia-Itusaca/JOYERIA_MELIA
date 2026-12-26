@@ -29,3 +29,15 @@ if (typeof URL.createObjectURL !== 'function') {
   URL.createObjectURL = () => `blob:test/${++n}`;
   URL.revokeObjectURL = () => {};
 }
+
+// jsdom no tiene canvas ni carga imágenes: el optimizador usa un motor simulado y la
+// comprobación de imágenes subidas se da por buena. La conversión real se prueba en Chromium.
+// Solo el registro (sin imports): importar imageOptimizer aquí cargaría el cliente real de
+// Supabase antes de los vi.mock de cada test.
+import { setImageEngine, setPublicImageVerifier } from '../lib/optimizedImageRegistry';
+import { createFakeImageEngine } from './fakeImageEngine';
+import { beforeEach } from 'vitest';
+beforeEach(() => {
+  setImageEngine(createFakeImageEngine());
+  setPublicImageVerifier(async () => true);
+});

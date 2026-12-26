@@ -16,7 +16,7 @@ export function RequireAdmin() {
 
   if (initializing || (session && (adminStatus === 'checking' || adminStatus === 'unknown'))) {
     return (
-      <div role="status" aria-live="polite" className="min-h-[50vh] flex items-center justify-center text-gray-600">
+      <div role="status" aria-live="polite" className="min-h-[50vh] flex items-center justify-center text-jm-muted-strong">
         Verificando acceso…
       </div>
     );
@@ -29,10 +29,10 @@ export function RequireAdmin() {
   if (adminStatus === 'error') {
     return (
       <div role="alert" className="min-h-[50vh] flex flex-col items-center justify-center gap-4 px-4 text-center">
-        <h1 className="text-xl font-bold text-[#1a1f3a]">No se pudo verificar el acceso</h1>
-        <p className="text-gray-600">{error ?? 'Ocurrió un error al comprobar tus permisos.'}</p>
+        <h1 className="text-xl font-semibold text-jm-text">No se pudo verificar el acceso</h1>
+        <p className="text-jm-muted-strong">{error ?? 'Ocurrió un error al comprobar tus permisos.'}</p>
         <div className="flex gap-3">
-          <Button onClick={() => void retry()} className="bg-[#5b4c9f] hover:bg-[#4a3d85]">
+          <Button onClick={() => void retry()}>
             Reintentar
           </Button>
           <Button variant="outline" onClick={() => void signOut().then(() => navigate('/login'))}>
@@ -46,9 +46,9 @@ export function RequireAdmin() {
   if (adminStatus !== 'admin') {
     return (
       <div role="alert" className="min-h-[50vh] flex flex-col items-center justify-center gap-4 px-4 text-center">
-        <h1 className="text-xl font-bold text-[#1a1f3a]">Acceso restringido</h1>
-        <p className="text-gray-600">Tu cuenta no tiene permisos de administrador.</p>
-        <Button onClick={() => navigate('/')} className="bg-[#5b4c9f] hover:bg-[#4a3d85]">
+        <h1 className="text-xl font-semibold text-jm-text">Acceso restringido</h1>
+        <p className="text-jm-muted-strong">Tu cuenta no tiene permisos de administrador.</p>
+        <Button onClick={() => navigate('/')}>
           Volver a la tienda
         </Button>
       </div>

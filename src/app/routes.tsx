@@ -8,11 +8,11 @@ import { CheckoutPage } from "./pages/CheckoutPage";
 import { LoginPage } from "./pages/LoginPage";
 import { RegisterPage } from "./pages/RegisterPage";
 import { ProfilePage } from "./pages/ProfilePage";
+import { FavoritesPage } from "./pages/FavoritesPage";
 import { AdminDashboard } from "./pages/AdminDashboard";
 import { AdminProductDetail } from "./pages/AdminProductDetail";
 import { AdminOrders } from "./pages/AdminOrders";
 import { AdminCreateProduct } from "./pages/AdminCreateProduct";
-import { AdminAboutPage } from "./pages/AdminAboutPage";
 import { NotFound } from "./pages/NotFound";
 import { RequireAdmin } from "./auth/RequireAdmin";
 
@@ -29,6 +29,7 @@ export const router = createHashRouter([
     { path: "login", element: <LoginPage /> },
     { path: "registro", element: <RegisterPage /> },
     { path: "perfil", element: <ProfilePage /> },
+    { path: "me-gustan", element: <FavoritesPage /> },
     {
       // Rutas administrativas: solo se renderizan si el servidor confirma
       // current_user_is_admin() para la sesión actual.
@@ -38,7 +39,6 @@ export const router = createHashRouter([
         { path: "admin/producto/:id", element: <AdminProductDetail /> },
         { path: "admin/pedidos", element: <AdminOrders /> },
         { path: "admin/crear-producto", element: <AdminCreateProduct /> },
-        { path: "admin/sobre-nosotros", element: <AdminAboutPage /> },
       ],
     },
     { path: "*", element: <NotFound /> },

@@ -3,6 +3,7 @@ import { ArrowLeft } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '../components/ui/button';
 import { ProductForm } from '../components/admin/ProductForm';
+import { AdminShell } from '../components/admin/AdminShell';
 import { emptyFormValues, type ProductFormValues } from '../../lib/products';
 import { createProduct } from '../../lib/productApi';
 
@@ -17,20 +18,25 @@ export function AdminCreateProduct() {
     try {
       const row = await createProduct(values);
       toast.success(row.product_code ? `Producto creado (SKU ${row.product_code})` : 'Producto creado');
-      navigate(`/admin/producto/${row.id}`);
+      // Solo tras el INSERT confirmado: vuelve a Productos y resalta el nuevo.
+      navigate('/admin', { state: { highlightId: row.id } });
     } catch (e) {
+      // Error: se queda en el formulario con los datos escritos.
       toast.error(e instanceof Error ? e.message : 'No se pudo crear el producto.');
     }
   };
 
   return (
-    <div className="min-h-screen bg-[#f5f5f7]">
-      <div className="max-w-[1200px] mx-auto px-4 py-8">
-        <Button variant="ghost" onClick={() => navigate('/admin')} className="mb-6">
-          <ArrowLeft className="w-4 h-4 mr-2" />
+    <AdminShell
+      title="Crear Nuevo Producto"
+      description="El SKU se asigna automáticamente al guardar."
+      eyebrow={
+        <Button variant="ghost" size="sm" onClick={() => navigate('/admin')} className="-ml-2 mb-1 text-jm-muted-strong">
+          <ArrowLeft className="size-4" />
           Volver al panel
         </Button>
-        <h1 className="text-3xl font-bold text-[#1a1f3a] mb-8">Crear Nuevo Producto</h1>
+      }
+    >
         <ProductForm
           initialValues={emptyFormValues()}
           submitLabel="Crear Producto"
@@ -38,7 +44,6 @@ export function AdminCreateProduct() {
           onSubmit={handleSubmit}
           onCancel={() => navigate('/admin')}
         />
-      </div>
-    </div>
+    </AdminShell>
   );
 }

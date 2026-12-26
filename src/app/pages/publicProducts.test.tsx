@@ -2,6 +2,8 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router-dom';
+import { FavoritesProvider } from '../context/FavoritesContext';
+import { FxTestProvider } from '../../test/fx';
 import { createProductsBackend, sampleRow } from '../../test/fakeProductsBackend';
 
 // Backend SIMULADO (sin Supabase). Rol anon: solo ve productos activos, como en producción.
@@ -13,7 +15,7 @@ vi.mock('../../lib/supabase', () => ({
 }));
 const addToCart = vi.fn();
 vi.mock('../context/AppContext', () => ({
-  useApp: () => ({ addToCart, exchangeRate: 3.8, currentUser: null }),
+  useApp: () => ({ addToCart, currentUser: null }),
 }));
 
 import { ProductPage } from './ProductPage';
@@ -27,7 +29,12 @@ function renderAt(path: string) {
     ],
     { initialEntries: [path] }
   );
-  render(<RouterProvider router={router} />);
+  // Cotización de referencia (3.497): precios y compras habilitados, sin red.
+  render(
+    <FxTestProvider><FavoritesProvider userId={null}>
+      <RouterProvider router={router} />
+    </FavoritesProvider></FxTestProvider>
+  );
 }
 
 beforeEach(() => {
@@ -75,7 +82,8 @@ describe('Catálogo y detalle públicos (simulados)', () => {
       sampleRow({ id: 'b', name: 'Retirado', active: false }),
     ];
     renderAt('/catalogo');
-    expect(await screen.findByText('Visible')).toBeInTheDocument();
+    // «Visible» aparece en la cuadrícula y en «También te puede gustar»; «Retirado» en ninguna de las dos.
+    expect((await screen.findAllByText('Visible'))[0]).toBeInTheDocument();
     expect(screen.queryByText('Retirado')).not.toBeInTheDocument();
   });
 });
@@ -87,7 +95,7 @@ describe('Navegación entre productos (simulada)', () => {
       sampleRow({ id: 'u', name: 'Unica', size: '5' }),
     ];
     const router = createMemoryRouter([{ path: '/producto/:id', element: <ProductPage /> }], { initialEntries: ['/producto/m'] });
-    render(<RouterProvider router={router} />);
+    render(<FxTestProvider><FavoritesProvider userId={null}><RouterProvider router={router} /></FavoritesProvider></FxTestProvider>);
     expect(await screen.findByRole('button', { name: '3' })).toBeInTheDocument();
     await router.navigate('/producto/u');
     expect(await screen.findByRole('button', { name: '5' })).toBeInTheDocument();

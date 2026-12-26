@@ -36,13 +36,23 @@ let schemaPromise: Promise<ProductSchema> | null = null;
  */
 export function detectProductSchema(): Promise<ProductSchema> {
   if (!schemaPromise) {
-    schemaPromise = (async () => {
+    // Cada capacidad se detecta por separado con una consulta sin filas: `price_usd` solo existe
+    // tras la migración G1. Ante cualquier error se asume que la columna no existe.
+    const probe = async (cols: string): Promise<boolean> => {
       try {
-        const { error } = await supabase.from('products').select('sizes, lengths').limit(0);
-        return error ? LEGACY_SCHEMA : { hasOptionArrays: true };
+        const { error } = await supabase.from('products').select(cols).limit(0);
+        return !error;
       } catch {
-        return LEGACY_SCHEMA;
+        return false;
       }
+    };
+    schemaPromise = (async () => {
+      const [hasOptionArrays, hasPriceUsd, hasNoveltyStart] = await Promise.all([
+        probe('sizes, lengths'),
+        probe('price_usd'),
+        probe('novelty_started_at'),
+      ]);
+      return { ...LEGACY_SCHEMA, hasOptionArrays, hasPriceUsd, hasNoveltyStart };
     })();
   }
   return schemaPromise;
@@ -166,20 +176,28 @@ export type DeleteResult = {
   keptSharedImages: string[];
   /** Imágenes exclusivas que Storage no borró: quedan sin uso (se avisa). */
   orphanedImages: string[];
+  /**
+   * Líneas de venta que conservan nombre, SKU, cantidad y precio tras borrar el producto
+   * (propuesta F2). null si el servidor no lo informa (F1.2, que bloquea con pedidos).
+   */
+  preservedOrderLines: number | null;
 };
 
 type DeleteRpcResult = {
   id: string;
   product_code: string | null;
   name: string | null;
+  preserved_order_lines?: number;
   exclusive_image_urls?: string[];
   shared_image_urls?: string[];
 };
 
 /**
  * Eliminación permanente. Orden seguro:
- *  1. RPC transaccional en el servidor (admin, confirmación, sin pedidos, borra la fila
- *     y calcula qué imágenes del bucket ya no usa nadie). Si falla, no cambia nada.
+ *  1. RPC transaccional en el servidor (admin, confirmación; con F2 copia nombre y SKU
+ *     en las líneas de venta y las desvincula sin tocar cantidades, precios ni pedidos;
+ *     borra la fila y calcula qué imágenes del bucket ya no usa nadie). Si falla, no
+ *     cambia nada.
  *  2. Solo tras el éxito, borra esas imágenes por la API de Storage. Si este paso
  *     falla, el producto ya no existe y los archivos quedan sin uso (se informa).
  * Nunca intenta borrar URL externas ni blob:/data: (objectPathFromUrl devuelve null).
@@ -217,6 +235,7 @@ async function deleteProductPermanentlyRaw(id: string, confirmation: string): Pr
     removedImages: targets.filter((t) => removed.includes(t.path)).map((t) => t.url),
     keptSharedImages: res.shared_image_urls ?? [],
     orphanedImages: targets.filter((t) => failedSet.has(t.path)).map((t) => t.url),
+    preservedOrderLines: typeof res.preserved_order_lines === 'number' ? res.preserved_order_lines : null,
   };
 }
 

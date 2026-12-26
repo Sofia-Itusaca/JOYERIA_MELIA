@@ -1,7 +1,8 @@
-import { Home, Grid, Search, User, ShoppingCart } from "lucide-react";
+import { Home, User, ShoppingCart } from "lucide-react";
 import { Link, useLocation } from "react-router-dom";
 import { useApp } from "../context/AppContext";
 import { useAuth } from "../context/AuthContext";
+import { cn } from "./ui/utils";
 
 export default function BottomNav() {
 const location = useLocation();
@@ -15,6 +16,8 @@ const navItems = isAdmin
 ? [
     { name: "Inicio", icon: Home, path: "/admin" },
     { name: "Perfil", icon: User, path: "/perfil" },
+    // El acceso al carrito nunca se oculta, tampoco con sesión de administrador.
+    { name: "Carrito", icon: ShoppingCart, path: "/checkout" },
 ]
 : [
     { name: "Inicio", icon: Home, path: "/" },
@@ -23,8 +26,13 @@ const navItems = isAdmin
 ];
 
 return (
-    <div className="fixed bottom-0 left-0 right-0 bg-white border-t shadow-md md:hidden z-50">
-    <div className="flex justify-around py-2">
+    <nav
+    aria-label="Navegación principal"
+    className="fixed inset-x-2 z-[45] md:hidden"
+    // Barra compacta (≈62 px) a 6 px del borde, más la zona segura del dispositivo.
+    style={{ bottom: "calc(0.375rem + env(safe-area-inset-bottom))" }}
+    >
+    <div className="jm-glass flex items-stretch justify-around gap-1 rounded-[20px] !bg-white/90 p-1 shadow-jm-md">
         {navItems.map((item) => {
         const Icon = item.icon;
         const active = location.pathname === item.path;
@@ -33,28 +41,30 @@ return (
             <Link
             key={item.name}
             to={item.path}
-            className={`flex flex-col items-center text-xs ${
-                active ? "text-blue-600" : "text-gray-500"
-            }`}
+            aria-current={active ? "page" : undefined}
+            className={cn(
+                "flex min-h-[52px] flex-1 flex-col items-center justify-center gap-0.5 rounded-2xl text-[10.5px] font-medium leading-none transition-colors duration-200",
+                active ? "bg-jm-primary text-white shadow-jm-sm" : "text-jm-muted-strong hover:bg-jm-lavender-soft hover:text-jm-primary"
+            )}
             >
             {item.name === "Carrito" ? (
-                <div className="relative">
-                    <Icon size={20} />
+                <span className="relative">
+                    <Icon size={19} aria-hidden />
 
                     {cartCount > 0 && (
-                    <span className="absolute -top-2 -right-2 bg-[#5b4c9f] text-white text-[10px] rounded-full px-1.5 py-0.5">
+                    <span className="absolute -top-1.5 -right-2.5 grid h-[17px] min-w-[17px] place-items-center rounded-full bg-jm-vibrant-strong px-1 text-[10px] font-medium leading-none text-white shadow-jm-xs ring-2 ring-white tabular">
                         {cartCount}
                     </span>
                     )}
-                </div>
+                </span>
                 ) : (
-                <Icon size={20} />
+                <Icon size={19} aria-hidden />
                 )}
                 {item.name}
             </Link>
         );
         })}
     </div>
-    </div>
+    </nav>
 );
 }

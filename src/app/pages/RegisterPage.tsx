@@ -1,4 +1,7 @@
 import { Link } from 'react-router-dom';
+import { Clock } from 'lucide-react';
+import { AuthLayout } from '../components/shop/AuthLayout';
+import { buttonVariants } from '../components/ui/button';
 
 /**
  * El registro público aún NO está habilitado.
@@ -10,26 +13,23 @@ import { Link } from 'react-router-dom';
  */
 export function RegisterPage() {
   return (
-    <div className="min-h-[calc(100vh-120px)] bg-[#f5f5f7] flex items-start justify-center px-4 pt-6 pb-16">
-      <div className="w-full max-w-md">
-        <div className="bg-white rounded-lg shadow-lg p-8 text-center">
-          <div className="w-16 h-16 rounded-full bg-gradient-to-br from-[#5b4c9f] to-[#1a1f3a] flex items-center justify-center mx-auto mb-4">
-            <span className="text-white font-bold text-2xl">JM</span>
-          </div>
-          <h1 className="text-2xl font-bold text-[#1a1f3a]">Crear Cuenta</h1>
-          <p className="text-gray-600 mt-4">
-            El registro de nuevas cuentas todavía no está disponible. Muy pronto podrás crear tu cuenta aquí.
-          </p>
-          <div className="mt-6 flex flex-col gap-2 text-sm">
-            <Link to="/catalogo" className="text-[#5b4c9f] hover:underline font-medium">
-              Ir al catálogo
-            </Link>
-            <Link to="/login" className="text-[#5b4c9f] hover:underline font-medium">
-              ¿Ya tienes cuenta? Inicia sesión
-            </Link>
-          </div>
-        </div>
+    <AuthLayout title="Crear Cuenta">
+      <div className="flex items-start gap-3 rounded-2xl bg-jm-lavender-soft p-4">
+        <span className="grid size-10 shrink-0 place-items-center rounded-full bg-jm-lavender text-jm-primary">
+          <Clock className="size-5" aria-hidden />
+        </span>
+        <p className="text-sm leading-relaxed text-jm-text">
+          El registro de nuevas cuentas todavía no está disponible. Muy pronto podrás crear tu cuenta aquí.
+        </p>
       </div>
-    </div>
+      <div className="mt-6 flex flex-col gap-3">
+        <Link to="/catalogo" className={buttonVariants({ size: 'lg', className: 'w-full' })}>
+          Ir al catálogo
+        </Link>
+        <Link to="/login" className="text-center text-sm font-medium text-jm-primary hover:underline">
+          ¿Ya tienes cuenta? Inicia sesión
+        </Link>
+      </div>
+    </AuthLayout>
   );
 }

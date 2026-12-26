@@ -1,189 +1,258 @@
-import { useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { Button } from '../components/ui/button';
 import { useApp } from '../context/AppContext';
-import { MapPin, Phone, Clock, Facebook, Instagram, Twitter } from 'lucide-react';
+import { mockProducts } from '../data/mock-data';
+import { FullCatalogLink, useOpenFullCatalog } from '../navigation/fullCatalog';
+import { MapPin, Phone, Clock, Facebook, Instagram, Twitter, ArrowUpRight, ArrowRight } from 'lucide-react';
+import { cn } from '../components/ui/utils';
+
+// Accesos a las categorías que ya existen en el catálogo (mismas rutas que el menú).
+const collections = [
+  { label: 'Anillos', path: '/catalogo?category=rings', tone: 'mesh', span: 'col-span-2 row-span-2' },
+  { label: 'Collares', path: '/catalogo?category=necklaces', tone: 'lavender', span: 'col-span-2 md:col-span-1' },
+  { label: 'Pulseras', path: '/catalogo?category=bracelets', tone: 'white', span: 'col-span-1' },
+  { label: 'Aretes', path: '/catalogo?category=earrings', tone: 'white', span: 'col-span-1' },
+  { label: 'Relojes', path: '/catalogo?category=watches', tone: 'lavender', span: 'col-span-2 md:col-span-1' },
+] as const;
+
+// Muestras de color de cada material confirmado (se pintan con CSS, no son fotos).
+const materials = [
+  { name: 'Oro 18k', swatch: 'linear-gradient(135deg,#f7e3a1 0%,#e2b955 45%,#b8862b 100%)' },
+  { name: 'Plata 925', swatch: 'linear-gradient(135deg,#ffffff 0%,#d9dae1 45%,#9fa1ad 100%)' },
+  { name: 'Oro Rosa', swatch: 'linear-gradient(135deg,#fbe0d6 0%,#e7ad9b 45%,#bf7e6d 100%)' },
+  { name: 'Acero inoxidable', swatch: 'linear-gradient(135deg,#eef0f3 0%,#b5bbc3 45%,#6f7782 100%)' },
+];
+
+// Presentación visual del hero: fotos de producto de la colección de demostración
+// (no fotos de un local), para no atribuir a la tienda un establecimiento ajeno.
+const heroPieces = ['earrings', 'rings', 'necklaces']
+  .map((category) => mockProducts.find((p) => p.category === category))
+  .filter((p): p is (typeof mockProducts)[number] => Boolean(p?.materials?.[0]?.images?.[0]))
+  .map((p) => ({ name: p.name, image: p.materials[0].images[0] }));
+
+const socialClass =
+  'grid size-11 place-items-center rounded-full bg-white/10 ring-1 ring-white/20 transition-colors duration-200 hover:bg-white hover:text-jm-primary';
 
 export function WelcomePage() {
-  const navigate = useNavigate();
   const { storeInfo } = useApp();
+  const openFullCatalog = useOpenFullCatalog();
+  // Solo se muestra la información real disponible; los datos vacíos se ocultan.
+  const { facebook, instagram, twitter } = storeInfo.socialMedia;
+  const hasSocial = Boolean(facebook || instagram || twitter);
+  const hasContact = Boolean(storeInfo.address || storeInfo.phone || storeInfo.whatsapp || hasSocial);
+  // Con HashRouter, navegar a '/bienvenida#contact' no desplaza la página:
+  // se desplaza directamente a la sección de contacto.
+  const scrollToContact = () => document.getElementById('contact')?.scrollIntoView({ behavior: 'smooth' });
 
   return (
-    <div className="min-h-[calc(100vh-70px)] bg-white">
+    <div className="w-full">
       {/* Hero Section */}
-      <section className="relative h-[80vh] min-h-[600px] overflow-hidden">
-        <div 
-          className="absolute inset-0 bg-cover bg-center"
-          style={{ 
-            backgroundImage: `url(${storeInfo.storeImages[0]})`
-          }}
-        >
-          <div className="absolute inset-0 bg-gradient-to-b from-black/50 via-black/40 to-black/60" />
-        </div>
-        <div className="relative z-10 h-full flex flex-col items-center justify-center text-center px-4">
-          <h1 className="text-5xl md:text-7xl lg:text-8xl font-bold text-white mb-6 animate-fade-in">
-            {storeInfo.welcomeTitle}
-          </h1>
-          <p className="text-xl md:text-2xl lg:text-3xl text-white/95 mb-10 max-w-3xl leading-relaxed">
-            {storeInfo.welcomeText}
-          </p>
-          <div className="flex flex-col sm:flex-row gap-4">
-            <Button
-              size="lg"
-              onClick={() => navigate('/catalogo')}
-              className="bg-[#5b4c9f] hover:bg-[#4a3d85] text-white h-14 px-10 text-lg shadow-xl"
+      <section className="jm-mesh relative overflow-hidden text-white">
+        <div className="mx-auto grid max-w-7xl items-center gap-10 px-5 pb-14 pt-10 md:pb-20 md:pt-16 lg:grid-cols-[1.05fr_1fr] lg:gap-14 lg:px-8 lg:pb-24 lg:pt-20">
+          <div className="max-w-2xl">
+            <h1 className="animate-jm-rise text-[2.5rem] font-semibold leading-[1.05] tracking-[-0.03em] text-white sm:text-6xl lg:text-7xl">
+              {storeInfo.welcomeTitle}
+            </h1>
+            <p
+              className="mt-6 max-w-xl animate-jm-rise text-lg leading-relaxed text-white/85 md:text-xl"
+              style={{ animationDelay: '90ms' }}
             >
-              Explorar Colección
-            </Button>
-            <Button
-              size="lg"
-              variant="outline"
-              onClick={() => navigate('/bienvenida#contact')}
-              className="bg-white/10 backdrop-blur-sm hover:bg-white/20 text-white border-white h-14 px-10 text-lg"
-            >
-              Contáctanos
-            </Button>
+              {storeInfo.welcomeText}
+            </p>
+            <div className="mt-9 flex animate-jm-rise flex-col gap-3 sm:flex-row" style={{ animationDelay: '180ms' }}>
+              <Button
+                size="lg"
+                onClick={openFullCatalog}
+                className="h-14 bg-white px-8 text-base text-jm-primary hover:bg-jm-lavender"
+              >
+                Explorar Colección
+                <ArrowRight className="size-5" />
+              </Button>
+              {hasContact && (
+                <Button
+                  size="lg"
+                  variant="outline"
+                  onClick={scrollToContact}
+                  className="jm-glass-dark h-14 !border-white/25 !bg-white/10 px-8 text-base !text-white shadow-none hover:!bg-white/20"
+                >
+                  Contáctanos
+                </Button>
+              )}
+            </div>
+          </div>
+
+          <div className="relative animate-jm-rise" style={{ animationDelay: '120ms' }}>
+            <div className="grid aspect-[4/3] grid-cols-[1.25fr_1fr] grid-rows-2 gap-3 lg:aspect-[4/5]">
+              {heroPieces.map((piece, i) => (
+                <div
+                  key={piece.name}
+                  className={cn(
+                    'relative overflow-hidden rounded-[28px] bg-white/10 shadow-jm-lg ring-1 ring-white/25',
+                    i === 0 && 'row-span-2'
+                  )}
+                >
+                  <img src={piece.image} alt={piece.name} className="h-full w-full object-cover" />
+                  <div className="absolute inset-0 bg-gradient-to-t from-jm-primary/35 via-transparent to-transparent" />
+                </div>
+              ))}
+            </div>
+            <div className="jm-glass absolute -bottom-5 left-4 right-4 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-2xl !bg-white/85 px-4 py-3 text-sm text-jm-text sm:left-6 sm:right-auto">
+              <span className="size-2 rounded-full bg-jm-vibrant" aria-hidden />
+              Oro 18k · Plata 925 · Oro rosa · Acero
+            </div>
           </div>
         </div>
       </section>
 
-      {/* About Section */}
-      <section className="py-20 px-4 bg-[#f5f5f7]">
-        <div className="max-w-6xl mx-auto">
-          <div className="grid md:grid-cols-2 gap-12 items-center">
-            <div>
-              <h2 className="text-3xl md:text-4xl font-bold text-[#1a1f3a] mb-6">
-                Nuestra Historia
-              </h2>
-              <p className="text-lg text-gray-700 leading-relaxed mb-6">
-                {storeInfo.aboutText}
-              </p>
-              <div className="grid grid-cols-2 gap-4 mt-8">
-                <div className="text-center p-4 bg-white rounded-lg shadow-sm">
-                  <p className="text-3xl font-bold text-[#5b4c9f]">40+</p>
-                  <p className="text-sm text-gray-600 mt-1">Años de experiencia</p>
-                </div>
-                <div className="text-center p-4 bg-white rounded-lg shadow-sm">
-                  <p className="text-3xl font-bold text-[#5b4c9f]">10K+</p>
-                  <p className="text-sm text-gray-600 mt-1">Clientes felices</p>
-                </div>
-              </div>
-            </div>
-            <div className="grid grid-cols-2 gap-4">
-              <img
-                src={storeInfo.storeImages[1]}
-                alt="Tienda"
-                className="rounded-lg shadow-lg object-cover h-64"
-              />
-              <img
-                src={storeInfo.storeImages[2]}
-                alt="Joyería"
-                className="rounded-lg shadow-lg object-cover h-64 mt-8"
-              />
-            </div>
-          </div>
+      {/* Colecciones (bento) */}
+      <section className="mx-auto max-w-7xl px-5 pt-16 md:pt-24 lg:px-8" aria-labelledby="collections-title">
+        <div className="mb-8 flex items-end justify-between gap-4">
+          <h2 id="collections-title" className="text-3xl font-semibold text-jm-text md:text-4xl">
+            Colecciones
+          </h2>
+          <FullCatalogLink className="hidden items-center gap-1 text-sm font-medium text-jm-primary hover:underline sm:inline-flex">
+            Ver todo el catálogo
+            <ArrowRight className="size-4" />
+          </FullCatalogLink>
+        </div>
+        <div className="grid auto-rows-[9.5rem] grid-cols-2 gap-3 md:auto-rows-[11rem] md:grid-cols-4 md:gap-4">
+          {collections.map((c) => (
+            <Link
+              key={c.label}
+              to={c.path}
+              className={cn(
+                'group relative flex flex-col justify-between overflow-hidden rounded-3xl p-5 transition-[translate,box-shadow] duration-300 ease-jm-out hover:-translate-y-1 hover:shadow-jm-md md:p-6',
+                c.span,
+                c.tone === 'mesh' && 'jm-mesh text-white',
+                c.tone === 'lavender' && 'bg-jm-lavender text-jm-primary',
+                c.tone === 'white' && 'border border-jm-border bg-white text-jm-text'
+              )}
+            >
+              <span
+                className={cn(
+                  'grid size-10 place-items-center self-end rounded-full transition-colors duration-300',
+                  c.tone === 'mesh' ? 'bg-white/15 group-hover:bg-jm-vibrant group-hover:text-jm-text' : 'bg-white group-hover:bg-jm-vibrant group-hover:text-jm-text'
+                )}
+              >
+                <ArrowUpRight className="size-5" aria-hidden />
+              </span>
+              <span className={cn('font-semibold tracking-tight', c.tone === 'mesh' ? 'text-4xl md:text-5xl' : 'text-2xl md:text-[1.75rem]')}>
+                {c.label}
+              </span>
+            </Link>
+          ))}
         </div>
       </section>
 
       {/* Materials Section */}
-      <section className="py-20 px-4 bg-white">
-        <div className="max-w-4xl mx-auto text-center">
-          <h2 className="text-3xl md:text-4xl font-bold text-[#1a1f3a] mb-6">
-            Materiales Premium
-          </h2>
-          <p className="text-lg text-gray-700 leading-relaxed mb-12">
-            {storeInfo.materialsText}
-          </p>
-          
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-6">
-            {['Oro 18k', 'Plata 925', 'Oro Rosa', 'Acero Premium'].map((material) => (
-              <div key={material} className="p-6 bg-[#f5f5f7] rounded-lg">
-                <div className="w-12 h-12 rounded-full bg-gradient-to-br from-[#5b4c9f] to-[#1a1f3a] mx-auto mb-4" />
-                <p className="font-semibold text-[#1a1f3a]">{material}</p>
-              </div>
-            ))}
+      <section className="mx-auto max-w-7xl px-5 pt-16 md:pt-24 lg:px-8">
+        <div className="jm-mesh-soft rounded-[32px] border border-jm-border px-5 py-12 md:px-12 md:py-16">
+          <div className="mx-auto max-w-2xl text-center">
+            <h2 className="mb-4 text-3xl font-semibold text-jm-text md:text-4xl">
+              Nuestros materiales
+            </h2>
+            <p className="text-lg leading-relaxed text-jm-muted-strong">
+              {storeInfo.materialsText}
+            </p>
           </div>
+
+          <ul className="mx-auto mt-10 grid max-w-4xl grid-cols-2 gap-3 md:grid-cols-4 md:gap-4">
+            {materials.map((material) => (
+              <li key={material.name} className="flex flex-col items-center rounded-3xl bg-white/85 p-5 text-center shadow-jm-sm md:p-6">
+                <span
+                  aria-hidden
+                  className="mb-4 size-14 rounded-full shadow-[inset_0_2px_4px_rgb(255_255_255/0.7),0_6px_14px_-6px_rgb(36_29_45/0.35)] md:size-16"
+                  style={{ background: material.swatch }}
+                />
+                <span className="font-semibold text-jm-text">{material.name}</span>
+              </li>
+            ))}
+          </ul>
         </div>
       </section>
 
       {/* Contact Section */}
-      <section className="py-20 px-4 bg-[#1a1f3a] text-white">
-        <div className="max-w-6xl mx-auto">
-          <h2 className="text-3xl md:text-4xl font-bold text-center mb-12">
+      <section id="contact" className="mx-auto max-w-7xl scroll-mt-24 px-5 pt-16 md:pt-24 lg:px-8">
+        <div className="jm-mesh overflow-hidden rounded-[32px] px-6 py-12 text-white md:px-12 md:py-14">
+          <h2 className="mb-10 text-3xl font-semibold text-white md:text-4xl">
             Visítanos
           </h2>
-          
-          <div className="grid md:grid-cols-2 gap-12">
+
+          <div className="grid gap-10 md:grid-cols-2">
             <div className="space-y-6">
-              <div className="flex items-start gap-4">
-                <MapPin className="w-6 h-6 text-[#5b4c9f] flex-shrink-0 mt-1" />
-                <div>
-                  <h3 className="font-semibold mb-1">Dirección</h3>
-                  <p className="text-white/80">{storeInfo.address}</p>
+              {storeInfo.address && (
+                <div className="flex items-start gap-4">
+                  <span className="grid size-11 shrink-0 place-items-center rounded-full bg-white/10 ring-1 ring-white/20">
+                    <MapPin className="size-5" aria-hidden />
+                  </span>
+                  <div>
+                    <h3 className="mb-1 font-semibold text-white">Dirección</h3>
+                    <p className="text-white/80">{storeInfo.address}</p>
+                  </div>
                 </div>
-              </div>
+              )}
 
-              <div className="flex items-start gap-4">
-                <Phone className="w-6 h-6 text-[#5b4c9f] flex-shrink-0 mt-1" />
-                <div>
-                  <h3 className="font-semibold mb-1">Teléfono</h3>
-                  <p className="text-white/80">{storeInfo.phone}</p>
-                  <p className="text-white/80">WhatsApp: {storeInfo.whatsapp}</p>
+              {(storeInfo.phone || storeInfo.whatsapp) && (
+                <div className="flex items-start gap-4">
+                  <span className="grid size-11 shrink-0 place-items-center rounded-full bg-white/10 ring-1 ring-white/20">
+                    <Phone className="size-5" aria-hidden />
+                  </span>
+                  <div>
+                    <h3 className="mb-1 font-semibold text-white">Teléfono</h3>
+                    {storeInfo.phone && <p className="text-white/80">{storeInfo.phone}</p>}
+                    {storeInfo.whatsapp && <p className="text-white/80">WhatsApp: {storeInfo.whatsapp}</p>}
+                  </div>
                 </div>
-              </div>
+              )}
 
-              <div className="flex items-start gap-4">
-                <Clock className="w-6 h-6 text-[#5b4c9f] flex-shrink-0 mt-1" />
-                <div>
-                  <h3 className="font-semibold mb-1">Horario</h3>
-                  <p className="text-white/80">{storeInfo.schedule}</p>
+              {storeInfo.schedule && (
+                <div className="flex items-start gap-4">
+                  <span className="grid size-11 shrink-0 place-items-center rounded-full bg-white/10 ring-1 ring-white/20">
+                    <Clock className="size-5" aria-hidden />
+                  </span>
+                  <div>
+                    <h3 className="mb-1 font-semibold text-white">Horario</h3>
+                    <p className="text-white/80">{storeInfo.schedule}</p>
+                  </div>
                 </div>
-              </div>
+              )}
 
-              <div className="pt-6">
-                <h3 className="font-semibold mb-3">Síguenos</h3>
-                <div className="flex gap-4">
-                  {storeInfo.socialMedia.facebook && (
-                    <a
-                      href={storeInfo.socialMedia.facebook}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="w-10 h-10 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center transition-colors"
-                    >
-                      <Facebook className="w-5 h-5" />
+              {hasSocial && (
+              <div className="pt-2">
+                <h3 className="mb-3 font-semibold text-white">Síguenos</h3>
+                <div className="flex gap-3">
+                  {facebook && (
+                    <a href={facebook} target="_blank" rel="noopener noreferrer" aria-label="Facebook" className={socialClass}>
+                      <Facebook className="size-5" />
                     </a>
                   )}
-                  {storeInfo.socialMedia.instagram && (
-                    <a
-                      href={storeInfo.socialMedia.instagram}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="w-10 h-10 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center transition-colors"
-                    >
-                      <Instagram className="w-5 h-5" />
+                  {instagram && (
+                    <a href={instagram} target="_blank" rel="noopener noreferrer" aria-label="Instagram" className={socialClass}>
+                      <Instagram className="size-5" />
                     </a>
                   )}
-                  {storeInfo.socialMedia.twitter && (
-                    <a
-                      href={storeInfo.socialMedia.twitter}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="w-10 h-10 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center transition-colors"
-                    >
-                      <Twitter className="w-5 h-5" />
+                  {twitter && (
+                    <a href={twitter} target="_blank" rel="noopener noreferrer" aria-label="X (Twitter)" className={socialClass}>
+                      <Twitter className="size-5" />
                     </a>
                   )}
                 </div>
               </div>
+              )}
             </div>
 
-            <div className="bg-white/10 rounded-lg p-8">
-              <h3 className="font-semibold mb-4 text-xl">¿Tienes preguntas?</h3>
-              <p className="text-white/80 mb-6">
-                Nuestro equipo está listo para ayudarte. Contáctanos por teléfono, WhatsApp o visítanos en nuestra tienda.
-              </p>
+            <div className="jm-glass-dark rounded-3xl p-7 md:p-8">
+              <h3 className="mb-3 text-xl font-semibold text-white">¿Tienes preguntas?</h3>
+              {/* El texto remite a canales de contacto: solo se muestra si existe alguno. */}
+              {hasContact && (
+                <p className="mb-6 text-white/80">
+                  Nuestro equipo está listo para ayudarte. Contáctanos por teléfono, WhatsApp o visítanos en nuestra tienda.
+                </p>
+              )}
               <Button
-                onClick={() => navigate('/catalogo')}
-                className="w-full bg-[#5b4c9f] hover:bg-[#4a3d85] text-white"
+                size="lg"
+                onClick={openFullCatalog}
+                className="mt-2 w-full bg-white text-jm-primary hover:bg-jm-lavender"
               >
                 Explorar Colección
               </Button>

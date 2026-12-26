@@ -1,235 +1,130 @@
-import { Link, useNavigate, useLocation } from 'react-router-dom';
-import { Search, ShoppingCart, User, Menu, X } from 'lucide-react';
+import { Link, useNavigate } from 'react-router-dom';
+import { ShoppingCart, User, Menu, X, Heart } from 'lucide-react';
 import { useApp } from '../context/AppContext';
-import { useAuth } from '../context/AuthContext';
 import { useState } from 'react';
-import { Button } from './ui/button';
-import { Input } from './ui/input';
+import { createPortal } from 'react-dom';
+import { BrandMark } from './shop/BrandMark';
+import { cn } from './ui/utils';
+import { FullCatalogLink } from '../navigation/fullCatalog';
+import { useFavorites } from '../context/FavoritesContext';
 
-
-const categories = [
-  { name: 'Inicio', path: '/' },
-  { name: 'Anillos', path: '/catalogo?category=rings' },
-  { name: 'Collares', path: '/catalogo?category=necklaces' },
-  { name: 'Pulseras', path: '/catalogo?category=bracelets' },
-  { name: 'Aretes', path: '/catalogo?category=earrings' },
-  { name: 'Relojes', path: '/catalogo?category=watches' },
-  
+// Colecciones del menú hamburguesa (debajo de «Me gustan»).
+const menuLinks = [
+  { name: 'Para ellas', path: '/catalogo?gender=ella' },
+  { name: 'Para ellos', path: '/catalogo?gender=ellos' },
+  { name: 'Babys', path: '/catalogo?gender=babys' },
 ];
 
+const iconButton =
+  'relative grid size-10 place-items-center rounded-full text-jm-text transition-colors duration-200 hover:bg-jm-lavender-soft hover:text-jm-primary';
+
+/**
+ * Encabezado minimalista, igual en móvil, tablet y escritorio:
+ * marca a la izquierda; cuenta, carrito y menú a la derecha.
+ * La búsqueda, las categorías y los filtros viven en el catálogo.
+ */
 export function Header() {
-  
   const { currentUser, cart, toggleCart } = useApp();
   const navigate = useNavigate();
-  const location = useLocation();
-  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
-  const [searchQuery, setSearchQuery] = useState('');
+  const [isMenuOpen, setIsMenuOpen] = useState(false);
+  const { count: favoritesCount } = useFavorites();
 
-  // Solo afecta a la navegación visible; los permisos reales los aplica el servidor.
-  const { isAdmin } = useAuth();
   const cartItemsCount = cart.reduce((sum, item) => sum + item.quantity, 0);
 
-  const handleLogoClick = () => {
-  if (isAdmin) {
-    navigate("/admin");
-    return;
-  }
-    
-    // Si está en admin, perfil, checkout o carrito, va al catálogo
-    const specialRoutes = ['/admin', '/perfil', '/checkout'];
-    const isSpecialRoute = specialRoutes.some(route => location.pathname.startsWith(route));
-    
-    if (isSpecialRoute) {
-      navigate('/catalogo');
-    } else {
-      navigate('/bienvenida');
-    }
-  };
-
-  const handleSearch = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (searchQuery.trim()) {
-      navigate(`/catalogo?search=${encodeURIComponent(searchQuery)}`);
-      setSearchQuery('');
-    }
-  };
-
   return (
-    <header className="sticky top-0 z-50 bg-white border-b border-border shadow-sm w-full overflow-x-hidden">
-      <div className="w-full max-w-7xl mx-auto px-3">
-        {/* Desktop Header */}
-        <div className="hidden lg:flex items-center justify-between px-8 py-4">
-          {/* Logo */}
-          <button 
-            onClick={handleLogoClick}
-            className="flex items-center space-x-3 hover:opacity-80 transition-opacity"
+    <header className="jm-glass sticky top-0 z-40 w-full !rounded-none !border-x-0 !border-t-0 !border-b-jm-border/80">
+      <div className="relative mx-auto flex h-14 w-full max-w-[1600px] items-center justify-between gap-3 px-3 sm:px-4 lg:h-16 lg:px-8 2xl:px-12">
+        {/* Logo: para cualquier usuario (también el administrador) abre el catálogo completo
+            con búsqueda y filtros reiniciados. Solo navega: no toca la sesión ni los permisos. */}
+        <FullCatalogLink
+          aria-label="Joyas Meliá, ver todo el catálogo"
+          // Sin anillo al tocar o hacer clic (suelta el foco); con teclado conserva el foco visible.
+          blurOnPointer
+          className="-m-1 shrink-0 cursor-pointer rounded-full p-1 transition-opacity duration-200 [-webkit-tap-highlight-color:transparent] hover:opacity-80 focus:outline-none focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-jm-secondary"
+          onNavigate={() => setIsMenuOpen(false)}
+        >
+          <BrandMark size="sm" className="lg:hidden" />
+          <BrandMark className="hidden lg:inline-flex" />
+        </FullCatalogLink>
+
+        <div className="-mr-1 flex items-center gap-1 lg:gap-1.5">
+          {/* Perfil, carrito y menú son iguales para visitante, cliente y administrador.
+              Perfil solo navega: /perfil decide qué mostrar según el rol y las rutas /admin
+              siguen protegidas por RequireAdmin (permisos sin cambios). */}
+          <button
+            onClick={() => navigate(currentUser ? '/perfil' : '/login')}
+            aria-label={currentUser ? 'Mi perfil' : 'Iniciar sesión'}
+            className={iconButton}
           >
-            <img
-              src="/logo.png"
-              alt="Joyas Meliá"
-              className="w-9 h-9 object-contain"
-            />
-            <span className="text-2xl font-[Nicholas] tracking-[0.5px] text-[#1a1f3a]">
-              Joyas Meliá
-            </span>
+            <User className="size-5" />
           </button>
 
-          {/* Navigation */}
-          {!isAdmin && (
-          <nav className="flex items-center space-x-6">
-            {categories.map((category) => (
-              <Link
-                key={category.name}
-                to={category.path}
-                onClick={() => {
-                  if (category.name === "Inicio") {
-                    navigate("/catalogo");
-                    window.location.reload();
-                  }
-                }}
-                className="text-sm text-[#1a1f3a] hover:text-[#5b4c9f] transition-colors font-medium"
-              >
-                {category.name}
-              </Link>
-            ))}
-          </nav>
-          )}
+          <button onClick={toggleCart} aria-label={`Abrir carrito (${cartItemsCount} productos)`} className={iconButton}>
+            <ShoppingCart className="size-5" />
+            {cartItemsCount > 0 && (
+              <span className="absolute -right-0.5 -top-0.5 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-jm-vibrant-strong px-1 text-[10.5px] font-medium leading-none text-white shadow-jm-xs ring-2 ring-white tabular">
+                {cartItemsCount}
+              </span>
+            )}
+          </button>
 
-          {/* Actions */}
-          {!isAdmin && (
-          <div className="flex items-center space-x-4">
-            {/* Search */}
-            <form onSubmit={handleSearch} className="relative">
-              <Input
-                type="text"
-                placeholder="Buscar..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-48 h-9 md:h-10 pr-10 bg-[#f5f5f7] border-0 rounded-xl"
-              />
+          <button
+            onClick={() => setIsMenuOpen(!isMenuOpen)}
+            aria-label={isMenuOpen ? 'Cerrar menú' : 'Abrir menú'}
+            aria-expanded={isMenuOpen}
+            aria-controls="site-menu"
+            className={cn(iconButton, isMenuOpen && 'bg-jm-lavender-soft text-jm-primary')}
+          >
+            {isMenuOpen ? <X className="size-5" /> : <Menu className="size-5" />}
+          </button>
+        </div>
+
+        {/* Menú hamburguesa */}
+        {isMenuOpen && (
+          <>
+            {/* El fondo va al body: el desenfoque del header (backdrop-filter) encerraría
+                un elemento fixed dentro de su propia caja y no cubriría la página. */}
+            {createPortal(
               <button
-                type="submit"
-                className="absolute right-2 top-1/2 -translate-y-1/2 text-[#5b4c9f] hover:text-[#8f7be8]"
-              >
-                <Search className="w-4 h-4" />
-              </button>
-            </form>
-
-            {/* User */}
-            <Button
-              variant="ghost"
-              size="icon"
-              onClick={() => navigate(currentUser ? '/perfil' : '/login')}
-              className="text-[#1a1f3a] hover:text-[#5b4c9f]"
+                aria-hidden
+                tabIndex={-1}
+                className="fixed inset-0 top-14 z-30 cursor-default bg-jm-text/20 animate-jm-fade lg:top-16"
+                onClick={() => setIsMenuOpen(false)}
+              />,
+              document.body
+            )}
+            <div
+              id="site-menu"
+              className="jm-glass absolute right-3 top-full z-50 mt-2 w-[min(280px,calc(100vw-1.5rem))] overflow-hidden rounded-3xl !bg-white/90 p-2 shadow-jm-lg animate-jm-rise sm:right-4 lg:right-8 2xl:right-12"
             >
-              <User className="w-5 h-5" />
-            </Button>
-
-            {/* Cart */}
-            <Button
-              variant="ghost"
-              size="icon"
-              onClick={toggleCart}
-              className="relative text-[#1a1f3a] hover:text-[#5b4c9f]"
-            >
-              <ShoppingCart className="w-5 h-5" />
-              {cartItemsCount > 0 && (
-                <span className="absolute -top-1 -right-1 w-5 h-5 rounded-full bg-[#5b4c9f] text-white text-xs flex items-center justify-center">
-                  {cartItemsCount}
-                </span>
-              )}
-            </Button>
-          </div>
-          )}
-        </div>
-            
-
-        {/* Mobile Header */}
-        <div className="lg:hidden flex items-center justify-between px-4 py-3">
-          <button 
-          onClick={handleLogoClick}
-          className="flex items-center space-x-3 hover:opacity-80 transition-opacity"
-        >
-          <img
-            src="/logo.png"
-            alt="Joyas Meliá"
-            className="w-9 h-9 md:w-10 md:h-10 object-contain"
-          />
-
-          <span className="text-xl font-[Nicholas] tracking-wide text-[#1a1f3a]">
-            Joyas Meliá
-          </span>
-        </button>
-
-          {!isAdmin && (
-          <div className="flex items-center space-x-2">
-            <Button
-              variant="ghost"
-              size="icon"
-              onClick={() => navigate(currentUser ? '/perfil' : '/login')}
-              className="text-[#1a1f3a]"
-            >
-              <User className="w-5 h-5" />
-            </Button>
-
-            <Button
-              variant="ghost"
-              size="icon"
-              onClick={toggleCart}
-              className="relative text-[#1a1f3a]"
-            >
-              <ShoppingCart className="w-5 h-5" />
-              {cartItemsCount > 0 && (
-                <span className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-[#5b4c9f] text-white text-[10px] flex items-center justify-center">
-                  {cartItemsCount}
-                </span>
-              )}
-            </Button>
-
-            <Button
-              variant="ghost"
-              size="icon"
-              onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
-              className="text-[#1a1f3a]"
-            >
-              {isMobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
-            </Button>
-          </div>
-          )}
-        </div>
-
-        {/* Mobile Menu */}
-        {isMobileMenuOpen && (
-          <div className="fixed top-16 right-0 w-[260px] max-w-[90vw] bg-white shadow-xl z-50 rounded-l-xl border border-gray-100 overflow-hidden">
-            <div className="px-4 py-3 overflow-y-auto max-h-[70vh]">
-              <nav className="space-y-2">
+              <nav aria-label="Colecciones" className="flex flex-col">
+                {/* Primer elemento: favoritos del cliente */}
                 <Link
-                  to="/catalogo?gender=ella"
-                  onClick={() => setIsMobileMenuOpen(false)}
-                  className="block px-4 py-2 text-[#1a1f3a] hover:bg-[#f5f5f7] rounded-lg"
+                  to="/me-gustan"
+                  onClick={() => setIsMenuOpen(false)}
+                  className="flex h-12 items-center gap-2.5 rounded-2xl px-4 text-[15px] font-medium text-jm-text transition-colors hover:bg-jm-lavender-soft hover:text-jm-primary"
                 >
-                  Para ellas
+                  <Heart className="size-[18px] text-jm-primary" aria-hidden />
+                  Me gustan
+                  {favoritesCount > 0 && (
+                    <span className="ml-auto grid h-5 min-w-5 place-items-center rounded-full bg-jm-lavender px-1.5 text-[11px] font-semibold text-jm-primary tabular">
+                      <span className="sr-only">(</span>{favoritesCount}<span className="sr-only"> guardados)</span>
+                    </span>
+                  )}
                 </Link>
-
-                <Link
-                  to="/catalogo?gender=ellos"
-                  onClick={() => setIsMobileMenuOpen(false)}
-                  className="block px-4 py-2 text-[#1a1f3a] hover:bg-[#f5f5f7] rounded-lg"
-                >
-                  Para ellos
-                </Link>
-
-                <Link
-                  to="/catalogo?gender=babys"
-                  onClick={() => setIsMobileMenuOpen(false)}
-                  className="block px-4 py-2 text-[#1a1f3a] hover:bg-[#f5f5f7] rounded-lg"
-                >
-                  Babys
-                </Link>
-
-                </nav>
+                {menuLinks.map((link) => (
+                  <Link
+                    key={link.path}
+                    to={link.path}
+                    onClick={() => setIsMenuOpen(false)}
+                    className="flex h-12 items-center rounded-2xl px-4 text-[15px] font-medium text-jm-text transition-colors hover:bg-jm-lavender-soft hover:text-jm-primary"
+                  >
+                    {link.name}
+                  </Link>
+                ))}
+              </nav>
             </div>
-          </div>
+          </>
         )}
       </div>
     </header>

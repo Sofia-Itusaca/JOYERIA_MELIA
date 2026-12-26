@@ -77,6 +77,9 @@ export function describeDeleteError(error: unknown): string {
   if (/^PRODUCT_REFERENCED/.test(msg) || e.code === '23503') {
     return 'No se puede eliminar: otros datos dependen de este producto. Desactívalo para ocultarlo del catálogo.';
   }
+  if (/^SNAPSHOT_MISSING/.test(msg)) {
+    return 'No se eliminó nada: una venta de este producto quedaría sin nombre ni SKU. Revisa el producto antes de eliminarlo.';
+  }
   if (/^SKU_GENERATOR_UNSAFE/.test(msg)) {
     return 'La eliminación permanente está bloqueada: el servidor aún no usa el generador de SKU seguro, y borrar provocaría códigos repetidos.';
   }
