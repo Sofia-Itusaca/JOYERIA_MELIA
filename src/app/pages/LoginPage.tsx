@@ -5,7 +5,8 @@ import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
 import { Label } from '../components/ui/label';
 import { toast } from 'sonner';
-import { Eye, EyeOff } from "lucide-react";
+import { Eye, EyeOff, AlertCircle, Loader2 } from "lucide-react";
+import { AuthLayout } from '../components/shop/AuthLayout';
 
 export function LoginPage() {
   const navigate = useNavigate();
@@ -51,23 +52,14 @@ export function LoginPage() {
     toast.success('¡Bienvenido de vuelta!');
   };
   return (
-    <div className="min-h-[calc(100vh-120px)] bg-[#f5f5f7] flex items-start justify-center px-4 pt-6 pb-16">
-      <div className="w-full max-w-md">
-        <div className="bg-white rounded-lg shadow-lg p-8">
-          <div className="text-center mb-8">
-            <div className="w-16 h-16 rounded-full bg-gradient-to-br from-[#5b4c9f] to-[#1a1f3a] flex items-center justify-center mx-auto mb-4">
-              <span className="text-white font-bold text-2xl">JM</span>
-            </div>
-            <h1 className="text-2xl font-bold text-[#1a1f3a]">Iniciar Sesión</h1>
-            <p className="text-gray-600 mt-2">Accede a tu cuenta de Joyas Meliá</p>
-          </div>
-
-          <form onSubmit={handleSubmit} className="space-y-4">
-            <div>
+    <AuthLayout title="Iniciar Sesión" subtitle="Accede a tu cuenta de Joyas Meliá">
+          <form onSubmit={handleSubmit} className="space-y-5">
+            <div className="space-y-2">
               <Label htmlFor="email">Email</Label>
               <Input
                 id="email"
                 type="email"
+                autoComplete="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="tu@email.com"
@@ -75,23 +67,25 @@ export function LoginPage() {
               />
             </div>
 
-            <div>
+            <div className="space-y-2">
               <Label htmlFor="password">Contraseña</Label>
               <div className="relative">
                 <Input
                   id="password"
                   type={showPassword ? "text" : "password"}
+                  autoComplete="current-password"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="••••••••"
                   required
+                  className="pr-12"
                 />
 
                 <button
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
                   aria-label={showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-500"
+                  className="absolute right-1.5 top-1/2 grid size-9 -translate-y-1/2 place-items-center rounded-full text-jm-muted-strong transition-colors hover:bg-jm-lavender-soft hover:text-jm-primary"
                 >
                   {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
                 </button>
@@ -99,28 +93,29 @@ export function LoginPage() {
             </div>
 
             {formError && (
-              <p role="alert" className="text-sm text-red-600">
+              <p role="alert" className="flex items-start gap-2 rounded-xl bg-jm-danger-soft px-3.5 py-3 text-sm text-jm-danger">
+                <AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden />
                 {formError}
               </p>
             )}
 
             <Button
               type="submit"
+              size="lg"
               disabled={submitting}
-              className="w-full bg-[#5b4c9f] hover:bg-[#4a3d85] text-white h-11"
+              className="w-full"
             >
+              {submitting && <Loader2 className="size-4 animate-spin" aria-hidden />}
               {submitting ? 'Iniciando sesión…' : 'Iniciar Sesión'}
             </Button>
           </form>
 
           <div className="mt-6 text-center text-sm">
-            <span className="text-gray-600">¿No tienes cuenta? </span>
-            <Link to="/registro" className="text-[#5b4c9f] hover:underline font-medium">
+            <span className="text-jm-muted-strong">¿No tienes cuenta? </span>
+            <Link to="/registro" className="font-medium text-jm-primary hover:underline">
               Regístrate aquí
             </Link>
           </div>
-        </div>
-      </div>
-    </div>
+    </AuthLayout>
   );
 }

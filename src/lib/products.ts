@@ -1,4 +1,6 @@
 import type { Product } from '../app/types';
+import { formatUsdInput, parseUsdInput, penToBaseUsd, referencePen, usdUnits } from './pricing';
+import type { OptimizedImage } from './imageOptimizer';
 
 /**
  * Modelo de datos de public.products y reglas de conversión.
@@ -16,6 +18,8 @@ export type ProductRow = {
   id: string;
   name: string | null;
   price: number | string | null;
+  /** Solo tras aplicar la propuesta SQL G1 (precio base en USD, 4 decimales). */
+  price_usd?: number | string | null;
   image: string | null;
   category: string | null;
   material: string | null;
@@ -23,6 +27,8 @@ export type ProductRow = {
   length: string | null;
   stock: number | string | null;
   created_at?: string | null;
+  /** Solo tras aplicar la propuesta SQL N1 (inicio del periodo de novedad, hora del servidor). */
+  novelty_started_at?: string | null;
   product_code: string | null;
   active: boolean | null;
   targetGender: string | null;
@@ -34,10 +40,15 @@ export type ProductRow = {
   lengths?: Array<number | string> | null;
 };
 
-/** Capacidades del esquema detectadas en tiempo de ejecución. */
-export type ProductSchema = { hasOptionArrays: boolean };
+/**
+ * Capacidades del esquema detectadas en tiempo de ejecución.
+ * - hasOptionArrays: columnas `sizes`/`lengths` (propuesta F1).
+ * - hasPriceUsd: columna `price_usd` (propuesta G1, precio base en USD).
+ * - hasNoveltyStart: columna `novelty_started_at` (propuesta N1, productos nuevos).
+ */
+export type ProductSchema = { hasOptionArrays: boolean; hasPriceUsd: boolean; hasNoveltyStart?: boolean };
 
-export const LEGACY_SCHEMA: ProductSchema = { hasOptionArrays: false };
+export const LEGACY_SCHEMA: ProductSchema = { hasOptionArrays: false, hasPriceUsd: false, hasNoveltyStart: false };
 
 /**
  * Columnas que el frontend puede escribir. Nunca: id, created_at, product_code
@@ -59,7 +70,24 @@ const BASE_WRITABLE = [
 ] as const;
 
 export function writableColumns(schema: ProductSchema): string[] {
-  return schema.hasOptionArrays ? [...BASE_WRITABLE, 'sizes', 'lengths'] : [...BASE_WRITABLE];
+  const cols: string[] = [...BASE_WRITABLE];
+  if (schema.hasOptionArrays) cols.push('sizes', 'lengths');
+  if (schema.hasPriceUsd) cols.push('price_usd');
+  if (schema.hasNoveltyStart) cols.push('novelty_started_at');
+  return cols;
+}
+
+/**
+ * Precio base en USD de una fila: `price_usd` si existe (G1); si no, se deriva del precio
+ * en soles guardado con la cotización de referencia (misma fórmula que la migración G1).
+ * Devuelve null si la fila no tiene precio.
+ */
+export function rowBaseUsd(row: Pick<ProductRow, 'price' | 'price_usd'>): number | null {
+  const usd = toNumber(row.price_usd);
+  if (row.price_usd !== null && row.price_usd !== undefined && row.price_usd !== '' && usd > 0) return usd;
+  const pen = toNumber(row.price);
+  if (row.price === null || row.price === undefined || row.price === '' || !(pen > 0)) return null;
+  return penToBaseUsd(pen);
 }
 
 export const CATEGORY_OPTIONS = [
@@ -187,6 +215,7 @@ export function normalizeProduct(row: ProductRow): Product {
     name: row.name ?? '',
     description: row.description ?? '',
     price: toNumber(row.price),
+    priceUsd: row.price_usd === null || row.price_usd === undefined || row.price_usd === '' ? undefined : toNumber(row.price_usd) || undefined,
     image: row.image ?? undefined,
     category: (row.category ?? 'rings') as Product['category'],
     materials: readMaterials(row),
@@ -196,6 +225,8 @@ export function normalizeProduct(row: ProductRow): Product {
     active: row.active !== false,
     targetGender: (row.targetGender ?? 'unisex') as Product['targetGender'],
     sku: row.product_code ?? null,
+    createdAt: row.created_at ?? null,
+    noveltyStartedAt: row.novelty_started_at ?? null,
   };
 }
 
@@ -222,15 +253,16 @@ export function isBrokenImageUrl(url: string): boolean {
 
 export type FormImage =
   | { kind: 'existing'; key: string; url: string }
-  | { kind: 'new'; key: string; file: File; previewUrl: string };
+  /** Imagen nueva: `file` es SIEMPRE la versión optimizada (WebP); `previewUrl` la muestra. */
+  | { kind: 'new'; key: string; file: File; previewUrl: string; optimization: OptimizedImage };
 
 export type FormMaterial = { type: string; images: FormImage[] };
 
 export type ProductFormValues = {
   name: string;
   description: string;
-  /** Texto del input; se valida y convierte al guardar. */
-  price: string;
+  /** Precio base en US$ (texto del input, hasta 4 decimales); se valida y convierte al guardar. */
+  priceUsd: string;
   stock: string;
   category: string;
   targetGender: string;
@@ -247,7 +279,7 @@ export function emptyFormValues(): ProductFormValues {
   return {
     name: '',
     description: '',
-    price: '',
+    priceUsd: '',
     stock: '',
     category: 'rings',
     targetGender: 'ella',
@@ -263,7 +295,10 @@ export function rowToFormValues(row: ProductRow): ProductFormValues {
   return {
     name: row.name ?? '',
     description: row.description ?? '',
-    price: row.price === null || row.price === undefined ? '' : String(row.price),
+    priceUsd: (() => {
+      const usd = rowBaseUsd(row);
+      return usd === null ? '' : formatUsdInput(usd);
+    })(),
     stock: row.stock === null || row.stock === undefined ? '' : String(row.stock),
     category: row.category ?? '',
     targetGender: row.targetGender ?? '',
@@ -277,7 +312,7 @@ export function rowToFormValues(row: ProductRow): ProductFormValues {
   };
 }
 
-export type FieldErrors = Partial<Record<'name' | 'description' | 'price' | 'stock' | 'category' | 'targetGender' | 'materials' | 'sizes' | 'lengths', string>>;
+export type FieldErrors = Partial<Record<'name' | 'description' | 'priceUsd' | 'stock' | 'category' | 'targetGender' | 'materials' | 'sizes' | 'lengths', string>>;
 
 export const MAX_NAME_LENGTH = 200;
 export const MAX_DESCRIPTION_LENGTH = 5000;
@@ -302,11 +337,9 @@ export function validateProductForm(values: ProductFormValues): FieldErrors {
   if (!description) errors.description = 'La descripción es obligatoria.';
   else if (description.length > MAX_DESCRIPTION_LENGTH) errors.description = `Máximo ${MAX_DESCRIPTION_LENGTH} caracteres.`;
 
-  // Precio en PEN (D-7): mayor que 0 (regla que ya aplicaba el formulario) y como máximo 2 decimales.
-  const priceText = values.price.trim().replace(',', '.');
-  if (!priceText) errors.price = 'El precio es obligatorio.';
-  else if (!/^\d+(\.\d{1,2})?$/.test(priceText)) errors.price = 'Precio no válido: usa un número con máximo 2 decimales.';
-  else if (Number(priceText) <= 0) errors.price = 'El precio debe ser mayor que 0.';
+  // Precio base en USD (G1): > 0, entre los límites aprobados y como máximo 4 decimales.
+  const usd = parseUsdInput(values.priceUsd);
+  if (!usd.ok) errors.priceUsd = usd.error;
 
   // Stock: entero >= 0.
   const stockText = values.stock.trim();
@@ -344,6 +377,20 @@ function optionColumns(sizes: string[], lengths: number[], schema: ProductSchema
   return cols;
 }
 
+/**
+ * Columnas de precio a partir del precio base en USD del formulario.
+ * - Con G1 (`price_usd`): se guardan `price_usd` (fuente de verdad) y `price` = US$ × 3.497,
+ *   el mismo valor que calcula el trigger de G1 (la fila queda coherente aunque el trigger no exista).
+ * - Sin G1: solo existe `price`; se guarda US$ × 3.497 en soles de referencia.
+ */
+function priceColumns(values: ProductFormValues, schema: ProductSchema): Record<string, unknown> {
+  const parsed = parseUsdInput(values.priceUsd);
+  if (!parsed.ok) return {};
+  const cols: Record<string, unknown> = { price: referencePen(parsed.value) };
+  if (schema.hasPriceUsd) cols.price_usd = parsed.value;
+  return cols;
+}
+
 function pick(payload: Record<string, unknown>, schema: ProductSchema): Record<string, unknown> {
   const allowed = new Set(writableColumns(schema));
   return Object.fromEntries(Object.entries(payload).filter(([k]) => allowed.has(k)));
@@ -358,7 +405,7 @@ export function buildInsertPayload(
     {
       name: values.name.trim(),
       description: values.description.trim(),
-      price: Number(values.price.trim().replace(',', '.')),
+      ...priceColumns(values, schema),
       stock: Number(values.stock.trim()),
       category: values.category,
       targetGender: values.targetGender,
@@ -391,7 +438,14 @@ export function buildUpdatePayload(
 
   if (next.name !== (original.name ?? '')) changes.name = next.name;
   if (next.description !== (original.description ?? '')) changes.description = next.description;
-  if (next.price !== toNumber(original.price) || original.price === null) changes.price = next.price;
+  // Precio: solo si el precio base en USD cambió (comparado en diezmilésimas, sin error binario).
+  // Editar otros datos nunca reescribe el precio: no hay conversiones acumulativas.
+  const parsedUsd = parseUsdInput(values.priceUsd);
+  const originalUsd = rowBaseUsd(original);
+  if (parsedUsd.ok && (originalUsd === null || usdUnits(parsedUsd.value) !== usdUnits(originalUsd))) {
+    changes.price = next.price;
+    if (schema.hasPriceUsd) changes.price_usd = next.price_usd;
+  }
   if (next.stock !== toNumber(original.stock) || original.stock === null) changes.stock = next.stock;
   if (next.category !== original.category) changes.category = next.category;
   if (next.targetGender !== original.targetGender) changes.targetGender = next.targetGender;
@@ -414,6 +468,12 @@ export function buildUpdatePayload(
     changes.length = next.length;
     if (schema.hasOptionArrays) changes.lengths = next.lengths;
   }
+
+  // Productos nuevos (N1): guardar una modificación reinicia el periodo de novedad de 45 días.
+  // El valor enviado solo señala el reinicio: el trigger de N1 lo sustituye por now() del servidor.
+  // Activar o desactivar no es una modificación del producto y no reinicia el periodo.
+  const contentChanges = Object.keys(pick(changes, schema)).filter((k) => k !== 'active');
+  if (schema.hasNoveltyStart && contentChanges.length > 0) changes.novelty_started_at = new Date().toISOString();
 
   return pick(changes, schema);
 }

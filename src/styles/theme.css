@@ -1,92 +1,139 @@
 @custom-variant dark (&:is(.dark *));
 
+/* ==========================================================================
+   Joyas Meliá · Design tokens — "Modern Luxury Purple + Vibrant Accent"
+   Fuente única de verdad: los componentes usan estas variables (o las
+   utilidades de Tailwind generadas en @theme) y no colores sueltos.
+   ========================================================================== */
 :root {
-
   --font-size: 16px;
-  
-  /* Joyas Meliá Color Scheme */
-  --navy-blue: #1a1f3a;
-  --violet-blue: #5b4c9f;
-  --light-gray: #f5f5f7;
-  --medium-gray: #e8e8ea;
-  
-  --background: #ffffff;
-  --foreground: var(--navy-blue);
-  --card: #ffffff;
-  --card-foreground: var(--navy-blue);
-  --popover: oklch(1 0 0);
-  --popover-foreground: var(--navy-blue);
-  --primary: var(--violet-blue);
+
+  /* Paleta de marca */
+  --jm-primary: #5424a8;        /* morado principal (≈45 %) */
+  --jm-primary-hover: #471d92;
+  --jm-primary-deep: #3b1680;   /* morado oscuro: precios y marca sobre blanco */
+  --jm-secondary: #7045c5;
+  --jm-accent: #a98be8;
+  --jm-lavender: #eae1fa;       /* ≈15 % */
+  --jm-lavender-soft: #f3eefb;
+  --jm-bg: #f7f4fc;
+  --jm-surface: #ffffff;        /* ≈30 % */
+  --jm-text: #241d2d;
+  --jm-muted: #777080;          /* gris de la paleta: textos secundarios sobre blanco */
+  --jm-muted-strong: #6b6475;   /* variante con contraste AA sobre lavanda/fondo */
+  --jm-border: #e9e4ef;
+
+  /* Acento vibrante (≈10 %): ofertas, novedades, estados positivos.
+     #20BFA9 no alcanza 4.5:1 como texto sobre blanco: se usa de relleno con
+     texto oscuro, o su tinta (#0b6f62) cuando hace de texto. */
+  --jm-vibrant: #20bfa9;
+  --jm-vibrant-ink: #0b6f62;
+  --jm-vibrant-soft: #dcf5f1;
+  --jm-vibrant-strong: #0f7f71; /* turquesa para texto blanco: contraste 4.9:1 (AA) */
+
+  /* Estados */
+  --jm-danger: #c4314b;
+  --jm-danger-soft: #fdecef;
+  --jm-warning: #b86e00;
+  --jm-warning-soft: #fff3df;
+  --jm-info: #3f5bd9;
+  --jm-info-soft: #e8ecfd;
+
+  /* Tipografía */
+  --jm-font-sans: "Poppins", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  /* Serif de sistema, solo para el acento del título del banner (sin descargar fuentes nuevas). */
+  --jm-font-serif: "Palatino Linotype", Palatino, "Book Antiqua", "Iowan Old Style", Georgia, "Noto Serif", serif;
+
+  /* Radios */
+  --radius: 0.875rem;           /* 14px: base de tarjetas e inputs */
+  --jm-radius-pill: 999px;
+
+  /* Sombras: siempre con desplazamiento y desenfoque, teñidas de morado */
+  --jm-shadow-xs: 0 1px 2px rgb(36 29 45 / 0.06);
+  --jm-shadow-sm: 0 1px 2px rgb(36 29 45 / 0.05), 0 2px 8px -2px rgb(84 36 168 / 0.08);
+  --jm-shadow-md: 0 2px 4px rgb(36 29 45 / 0.04), 0 12px 28px -10px rgb(84 36 168 / 0.22);
+  --jm-shadow-lg: 0 4px 8px rgb(36 29 45 / 0.05), 0 28px 56px -20px rgb(84 36 168 / 0.34);
+  /* Neumorfismo moderado (botones secundarios) */
+  --jm-shadow-neu: 4px 4px 10px rgb(84 36 168 / 0.10), -4px -4px 10px rgb(255 255 255 / 0.9);
+  --jm-shadow-neu-pressed: inset 3px 3px 7px rgb(84 36 168 / 0.12), inset -3px -3px 7px rgb(255 255 255 / 0.9);
+
+  /* Movimiento */
+  --jm-ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --jm-ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --jm-dur-fast: 150ms;
+  --jm-dur-base: 250ms;
+  --jm-dur-slow: 450ms;
+
+  /* Capas */
+  --jm-z-header: 40;
+  --jm-z-nav: 45;
+  --jm-z-overlay: 50;
+
+  /* Mapeo a los tokens semánticos que usan los componentes shadcn */
+  --background: var(--jm-bg);
+  --foreground: var(--jm-text);
+  --card: var(--jm-surface);
+  --card-foreground: var(--jm-text);
+  --popover: var(--jm-surface);
+  --popover-foreground: var(--jm-text);
+  --primary: var(--jm-primary);
   --primary-foreground: #ffffff;
-  --secondary: var(--navy-blue);
-  --secondary-foreground: #ffffff;
-  --muted: var(--light-gray);
-  --muted-foreground: #717182;
-  --accent: var(--medium-gray);
-  --accent-foreground: var(--navy-blue);
-  --destructive: #d4183d;
+  --secondary: var(--jm-lavender);
+  --secondary-foreground: var(--jm-primary);
+  --muted: var(--jm-lavender-soft);
+  --muted-foreground: var(--jm-muted-strong);
+  --accent: var(--jm-lavender);
+  --accent-foreground: var(--jm-primary);
+  --destructive: var(--jm-danger);
   --destructive-foreground: #ffffff;
-  --border: rgba(90, 76, 159, 0.15);
-  --input: transparent;
-  --input-background: var(--light-gray);
-  --switch-background: #cbced4;
+  --border: var(--jm-border);
+  --input: var(--jm-border);
+  --input-background: var(--jm-surface);
+  --switch-background: #d6cfe2;
   --font-weight-medium: 500;
   --font-weight-normal: 400;
-  --ring: var(--violet-blue);
-  --chart-1: oklch(0.646 0.222 41.116);
-  --chart-2: oklch(0.6 0.118 184.704);
-  --chart-3: oklch(0.398 0.07 227.392);
-  --chart-4: oklch(0.828 0.189 84.429);
-  --chart-5: oklch(0.769 0.188 70.08);
-  --radius: 0.375rem;
-  --sidebar: oklch(0.985 0 0);
-  --sidebar-foreground: oklch(0.145 0 0);
-  --sidebar-primary: #030213;
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.97 0 0);
-  --sidebar-accent-foreground: oklch(0.205 0 0);
-  --sidebar-border: oklch(0.922 0 0);
-  --sidebar-ring: oklch(0.708 0 0);
+  --ring: var(--jm-secondary);
+  --chart-1: var(--jm-primary);
+  --chart-2: var(--jm-vibrant);
+  --chart-3: var(--jm-secondary);
+  --chart-4: var(--jm-accent);
+  --chart-5: #d9a441;
+  --sidebar: var(--jm-surface);
+  --sidebar-foreground: var(--jm-text);
+  --sidebar-primary: var(--jm-primary);
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: var(--jm-lavender);
+  --sidebar-accent-foreground: var(--jm-primary);
+  --sidebar-border: var(--jm-border);
+  --sidebar-ring: var(--jm-secondary);
 }
 
+/* Variante oscura heredada de shadcn (no hay selector de tema en la app). */
 .dark {
-  --background: oklch(0.145 0 0);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.145 0 0);
-  --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.145 0 0);
-  --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.985 0 0);
-  --primary-foreground: oklch(0.205 0 0);
-  --secondary: oklch(0.269 0 0);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.269 0 0);
-  --muted-foreground: oklch(0.708 0 0);
-  --accent: oklch(0.269 0 0);
-  --accent-foreground: oklch(0.985 0 0);
-  --destructive: oklch(0.396 0.141 25.723);
-  --destructive-foreground: oklch(0.637 0.237 25.331);
-  --border: oklch(0.269 0 0);
-  --input: oklch(0.269 0 0);
-  --ring: oklch(0.439 0 0);
-  --font-weight-medium: 500;
-  --font-weight-normal: 400;
-  --chart-1: oklch(0.488 0.243 264.376);
-  --chart-2: oklch(0.696 0.17 162.48);
-  --chart-3: oklch(0.769 0.188 70.08);
-  --chart-4: oklch(0.627 0.265 303.9);
-  --chart-5: oklch(0.645 0.246 16.439);
-  --sidebar: oklch(0.205 0 0);
-  --sidebar-foreground: oklch(0.985 0 0);
-  --sidebar-primary: oklch(0.488 0.243 264.376);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.269 0 0);
-  --sidebar-accent-foreground: oklch(0.985 0 0);
-  --sidebar-border: oklch(0.269 0 0);
-  --sidebar-ring: oklch(0.439 0 0);
+  --background: #17121f;
+  --foreground: #f4f0fb;
+  --card: #201a2b;
+  --card-foreground: #f4f0fb;
+  --popover: #201a2b;
+  --popover-foreground: #f4f0fb;
+  --primary: var(--jm-accent);
+  --primary-foreground: #17121f;
+  --secondary: #2c2340;
+  --secondary-foreground: #f4f0fb;
+  --muted: #2c2340;
+  --muted-foreground: #b7aec6;
+  --accent: #2c2340;
+  --accent-foreground: #f4f0fb;
+  --destructive: #e5677d;
+  --destructive-foreground: #17121f;
+  --border: #3a3050;
+  --input: #3a3050;
+  --ring: var(--jm-accent);
 }
 
 @theme inline {
+  --font-sans: var(--jm-font-sans);
+
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
@@ -113,10 +160,6 @@
   --color-chart-3: var(--chart-3);
   --color-chart-4: var(--chart-4);
   --color-chart-5: var(--chart-5);
-  --radius-sm: calc(var(--radius) - 4px);
-  --radius-md: calc(var(--radius) - 2px);
-  --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) + 4px);
   --color-sidebar: var(--sidebar);
   --color-sidebar-foreground: var(--sidebar-foreground);
   --color-sidebar-primary: var(--sidebar-primary);
@@ -125,10 +168,74 @@
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-ring: var(--sidebar-ring);
+
+  /* Utilidades de marca: bg-jm-primary, text-jm-muted, border-jm-border… */
+  --color-jm-primary: var(--jm-primary);
+  --color-jm-primary-hover: var(--jm-primary-hover);
+  --color-jm-primary-deep: var(--jm-primary-deep);
+  --color-jm-secondary: var(--jm-secondary);
+  --color-jm-accent: var(--jm-accent);
+  --color-jm-lavender: var(--jm-lavender);
+  --color-jm-lavender-soft: var(--jm-lavender-soft);
+  --color-jm-bg: var(--jm-bg);
+  --color-jm-surface: var(--jm-surface);
+  --color-jm-text: var(--jm-text);
+  --color-jm-muted: var(--jm-muted);
+  --color-jm-muted-strong: var(--jm-muted-strong);
+  --color-jm-border: var(--jm-border);
+  --color-jm-vibrant: var(--jm-vibrant);
+  --color-jm-vibrant-ink: var(--jm-vibrant-ink);
+  --color-jm-vibrant-soft: var(--jm-vibrant-soft);
+  --color-jm-vibrant-strong: var(--jm-vibrant-strong);
+  --color-jm-danger: var(--jm-danger);
+  --color-jm-danger-soft: var(--jm-danger-soft);
+  --color-jm-warning: var(--jm-warning);
+  --color-jm-warning-soft: var(--jm-warning-soft);
+  --color-jm-info: var(--jm-info);
+  --color-jm-info-soft: var(--jm-info-soft);
+
+  --radius-sm: calc(var(--radius) - 6px);
+  --radius-md: calc(var(--radius) - 4px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --radius-2xl: calc(var(--radius) + 10px);
+  --radius-3xl: calc(var(--radius) + 18px);
+
+  --shadow-jm-xs: var(--jm-shadow-xs);
+  --shadow-jm-sm: var(--jm-shadow-sm);
+  --shadow-jm-md: var(--jm-shadow-md);
+  --shadow-jm-lg: var(--jm-shadow-lg);
+  --shadow-jm-neu: var(--jm-shadow-neu);
+  --shadow-jm-neu-pressed: var(--jm-shadow-neu-pressed);
+
+  --ease-jm-out: var(--jm-ease-out);
+  --ease-jm-in-out: var(--jm-ease-in-out);
+
+  --animate-jm-rise: jm-rise var(--jm-dur-slow) var(--jm-ease-out) both;
+  --animate-jm-fade: jm-fade var(--jm-dur-base) var(--jm-ease-out) both;
+  --animate-jm-sheet: jm-sheet var(--jm-dur-slow) var(--jm-ease-out) both;
+  --animate-jm-drawer: jm-drawer var(--jm-dur-slow) var(--jm-ease-out) both;
 }
 
-  * {
-  font-family: "Nicholas", serif;
+@keyframes jm-rise {
+  from { opacity: 0; transform: translateY(14px); filter: blur(4px); }
+  to { opacity: 1; transform: none; filter: none; }
+}
+@keyframes jm-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes jm-sheet {
+  from { transform: translateY(100%); }
+  to { transform: none; }
+}
+@keyframes jm-drawer {
+  from { transform: translateX(100%); }
+  to { transform: none; }
+}
+@keyframes jm-shimmer {
+  from { background-position: 150% 0; }
+  to { background-position: -50% 0; }
 }
 
 @layer base {
@@ -136,68 +243,178 @@
     @apply border-border outline-ring/50;
   }
 
-body {
-  background: linear-gradient(
-    135deg,
-    #f7f6ff,
-    #e9e6ff,
-    #dcd6ff,
-    #f0eeff
-  );
-}
-
-  h1, h2, h3, .title, .brand {
-    font-family: "Brilyan", serif;
-  }
-
-  /**
-  * Default typography styles for HTML elements (h1-h4, p, label, button, input).
-  * These are in @layer base, so Tailwind utility classes (like text-sm, text-lg) automatically override them.
-  */
-
   html {
     font-size: var(--font-size);
+    -webkit-text-size-adjust: 100%;
+    scroll-behavior: smooth;
   }
 
-  h1 {
-    font-size: var(--text-2xl);
-    font-weight: var(--font-weight-medium);
-    line-height: 1.5;
+  body {
+    font-family: var(--jm-font-sans);
+    background: var(--jm-bg);
+    color: var(--jm-text);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+    caret-color: var(--jm-primary);
+    overflow-x: hidden;
   }
 
-  h2 {
-    font-size: var(--text-xl);
-    font-weight: var(--font-weight-medium);
-    line-height: 1.5;
+  ::selection {
+    background: var(--jm-lavender);
+    color: var(--jm-primary);
   }
 
-  h3 {
-    font-size: var(--text-lg);
-    font-weight: var(--font-weight-medium);
-    line-height: 1.5;
+  h1, h2, h3, h4 {
+    color: var(--jm-text);
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    line-height: 1.2;
+    text-wrap: balance;
   }
+  h1 { font-size: var(--text-3xl); }
+  h2 { font-size: var(--text-2xl); }
+  h3 { font-size: var(--text-lg); }
+  h4 { font-size: var(--text-base); }
 
-  h4 {
-    font-size: var(--text-base);
-    font-weight: var(--font-weight-medium);
-    line-height: 1.5;
-  }
+  p { text-wrap: pretty; }
 
   label {
-    font-size: var(--text-base);
+    font-size: var(--text-sm);
     font-weight: var(--font-weight-medium);
     line-height: 1.5;
   }
 
   button {
-    font-size: var(--text-base);
     font-weight: var(--font-weight-medium);
-    line-height: 1.5;
+    cursor: pointer;
   }
+  button:disabled { cursor: not-allowed; }
 
-  input {
+  input, textarea, select {
     font-size: var(--text-base);
     font-weight: var(--font-weight-normal);
-    line-height: 1.5;
+  }
+
+  a { text-underline-offset: 0.2em; }
+
+  /* Foco visible y coherente en todos los controles */
+  :focus-visible {
+    outline: 2px solid var(--jm-secondary);
+    outline-offset: 2px;
+    border-radius: 6px;
+  }
+
+  /* Barras de desplazamiento teñidas */
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--jm-accent) transparent;
+  }
+
+  /* Cifras tabulares en precios y contadores */
+  .tabular, [data-price] {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+@layer components {
+  /* Nombre de la marca: Poppins semibold, compacto e idéntico en toda la app */
+  .jm-wordmark {
+    font-family: var(--jm-font-sans);
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    line-height: 1;
+    white-space: nowrap;
+  }
+
+  /* Glassmorphism moderado: buscador, flotantes y menús */
+  .jm-glass {
+    background: rgb(255 255 255 / 0.72);
+    -webkit-backdrop-filter: saturate(160%) blur(16px);
+    backdrop-filter: saturate(160%) blur(16px);
+    border: 1px solid rgb(255 255 255 / 0.65);
+    box-shadow: var(--jm-shadow-sm);
+  }
+  .jm-glass-dark {
+    background: rgb(36 22 66 / 0.42);
+    -webkit-backdrop-filter: saturate(150%) blur(14px);
+    backdrop-filter: saturate(150%) blur(14px);
+    border: 1px solid rgb(255 255 255 / 0.18);
+  }
+
+  /* Gradient mesh: hero y bloques promocionales */
+  .jm-mesh {
+    background-color: var(--jm-primary);
+    background-image:
+      radial-gradient(60% 80% at 12% 18%, rgb(169 139 232 / 0.85) 0%, transparent 60%),
+      radial-gradient(50% 70% at 88% 12%, rgb(112 69 197 / 0.95) 0%, transparent 62%),
+      radial-gradient(45% 60% at 78% 92%, rgb(32 191 169 / 0.38) 0%, transparent 60%),
+      radial-gradient(70% 90% at 30% 100%, rgb(71 29 146 / 1) 0%, transparent 70%);
+  }
+  /* Banner luminoso: blanco → lavanda con brillos suaves (morado y un toque turquesa). */
+  .jm-banner-light {
+    background-color: #fbf9fe;
+    background-image:
+      radial-gradient(55% 90% at 0% 0%, rgb(255 255 255 / 1) 0%, transparent 60%),
+      radial-gradient(60% 90% at 38% 110%, rgb(169 139 232 / 0.30) 0%, transparent 65%),
+      radial-gradient(45% 70% at 100% 0%, rgb(234 225 250 / 1) 0%, transparent 70%),
+      radial-gradient(30% 45% at 55% 0%, rgb(32 191 169 / 0.08) 0%, transparent 70%),
+      linear-gradient(115deg, #ffffff 0%, #f5f0fc 45%, #ece3fa 100%);
+  }
+  .jm-serif {
+    font-family: var(--jm-font-serif);
+    font-weight: 500;
+    letter-spacing: -0.01em;
+  }
+
+  .jm-mesh-soft {
+    background-color: var(--jm-lavender-soft);
+    background-image:
+      radial-gradient(55% 75% at 10% 10%, rgb(169 139 232 / 0.32) 0%, transparent 60%),
+      radial-gradient(45% 65% at 92% 20%, rgb(234 225 250 / 1) 0%, transparent 60%),
+      radial-gradient(40% 60% at 85% 100%, rgb(32 191 169 / 0.12) 0%, transparent 60%);
+  }
+
+  /* Superficie estándar de tarjeta */
+  .jm-card {
+    background: var(--jm-surface);
+    border: 1px solid var(--jm-border);
+    border-radius: calc(var(--radius) + 4px);
+    box-shadow: var(--jm-shadow-sm);
+  }
+
+  /* Skeleton con brillo (respeta reduced-motion más abajo) */
+  .jm-skeleton {
+    background: linear-gradient(90deg, var(--jm-lavender-soft) 0%, #ffffff 50%, var(--jm-lavender-soft) 100%);
+    background-size: 200% 100%;
+    animation: jm-shimmer 1.4s linear infinite;
+    border-radius: calc(var(--radius) - 4px);
+  }
+
+  /* Ocultar la barra de scroll en carruseles horizontales de chips */
+  .jm-scroll-x {
+    overflow-x: auto;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+  .jm-scroll-x::-webkit-scrollbar { display: none; }
+
+  /* Espacio inferior para no quedar bajo la barra de navegación móvil */
+  .jm-safe-bottom {
+    padding-bottom: calc(5rem + env(safe-area-inset-bottom));
+  }
+  @media (min-width: 768px) {
+    .jm-safe-bottom { padding-bottom: 0; }
+  }
+}
+
+/* Movimiento reducido: sin animaciones ni desplazamientos suaves */
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 }

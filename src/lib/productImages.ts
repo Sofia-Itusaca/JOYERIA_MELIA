@@ -1,6 +1,7 @@
 import { supabase } from './supabase';
 import { collectImageUrls, type ProductRow } from './products';
 import { describeStorageError, ProductOperationError } from './supabaseErrors';
+import { isOptimizedFile, verifyPublicImage } from './optimizedImageRegistry';
 
 /**
  * Imágenes de productos en el bucket público `products`.
@@ -101,13 +102,20 @@ export function objectPathFromUrl(url: string, prefix = publicUrlPrefix()): stri
 export type UploadedImage = { path: string; url: string };
 
 /**
- * Sube varios archivos. Si alguno falla, borra los ya subidos en esta llamada
- * (no deja huérfanos) y lanza un error comprensible.
+ * Sube varios archivos YA OPTIMIZADOS (imageOptimizer). Garantías:
+ *  - Un archivo que no salió del optimizador se rechaza: ninguna ruta puede subir originales.
+ *  - Nombre único (UUID) y upsert: false: nunca sobrescribe la foto de otro producto.
+ *  - Tras subir, comprueba que cada URL pública se puede visualizar. Si algo falla, borra
+ *    lo subido en esta llamada (no deja huérfanos) y lanza un error comprensible, de modo
+ *    que el producto nunca llegue a apuntar a una imagen inexistente.
  */
 export async function uploadProductImages(files: File[]): Promise<UploadedImage[]> {
   const uploaded: UploadedImage[] = [];
   try {
     for (const file of files) {
+      if (!isOptimizedFile(file)) {
+        throw new ProductOperationError(`${file.name || 'Imagen'}: no se ha optimizado. Vuelve a seleccionarla para optimizarla antes de guardar.`);
+      }
       const check = await validateImageFile(file);
       if (!check.ok) throw new ProductOperationError(check.error);
       const path = buildObjectPath(check.extension);
@@ -119,6 +127,11 @@ export async function uploadProductImages(files: File[]): Promise<UploadedImage[
       if (error) throw new ProductOperationError(describeStorageError(error), error);
       const { data } = supabase.storage.from(PRODUCT_BUCKET).getPublicUrl(path);
       uploaded.push({ path, url: data.publicUrl });
+    }
+    for (const u of uploaded) {
+      if (!(await verifyPublicImage(u.url))) {
+        throw new ProductOperationError('La imagen se subió pero no se pudo comprobar que se vea correctamente. No se ha guardado ningún cambio; inténtalo de nuevo.');
+      }
     }
     return uploaded;
   } catch (e) {

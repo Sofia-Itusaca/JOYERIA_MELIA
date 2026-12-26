@@ -9,9 +9,20 @@ export function Root() {
   return (
     <>
       <ScrollToTop />
-      <div className="min-h-screen bg-white flex flex-col w-full overflow-x-hidden">
+      <a
+        href="#main-content"
+        onClick={(e) => {
+          // Con HashRouter el ancla cambiaría la ruta: se enfoca el contenido directamente.
+          e.preventDefault();
+          document.getElementById('main-content')?.focus();
+        }}
+        className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[60] focus:rounded-full focus:bg-jm-primary focus:px-4 focus:py-2 focus:text-sm focus:text-white"
+      >
+        Saltar al contenido
+      </a>
+      <div className="min-h-screen bg-background flex flex-col w-full overflow-x-clip">
         <Header />
-        <main className="mt-0 md:mt-0 flex-1 w-full overflow-x-hidden">
+        <main id="main-content" tabIndex={-1} className="flex-1 w-full overflow-x-clip outline-none">
           <Outlet />
         </main>
         <Footer />

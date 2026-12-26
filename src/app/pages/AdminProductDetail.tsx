@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { ArrowLeft, Power, PowerOff, Trash2 } from 'lucide-react';
+import { ArrowLeft, Power, PowerOff, Trash2, Loader2, PackageX } from 'lucide-react';
+import { AdminShell } from '../components/admin/AdminShell';
 import { toast } from 'sonner';
 import { Button } from '../components/ui/button';
 import { Badge } from '../components/ui/badge';
@@ -51,16 +52,24 @@ export function AdminProductDetail() {
   }, [load]);
 
   if (status === 'loading') {
-    return <div role="status" className="min-h-[50vh] flex items-center justify-center text-gray-600">Cargando producto…</div>;
+    return (
+      <div role="status" className="flex min-h-[50vh] flex-col items-center justify-center gap-3 text-jm-muted-strong">
+        <Loader2 className="size-6 animate-spin text-jm-primary" aria-hidden />
+        Cargando producto…
+      </div>
+    );
   }
 
   if (status === 'not_found' || status === 'error' || !row) {
     return (
-      <div className="min-h-[50vh] flex flex-col items-center justify-center gap-4 text-center px-4">
-        <h2 className="text-2xl font-bold text-[#1a1f3a]">
+      <div className="flex min-h-[50vh] flex-col items-center justify-center gap-4 px-4 text-center">
+        <span className="grid size-14 place-items-center rounded-full bg-jm-lavender text-jm-primary">
+          <PackageX className="size-6" aria-hidden />
+        </span>
+        <h2 className="text-2xl font-semibold text-jm-text">
           {status === 'error' ? 'No se pudo cargar el producto' : 'Producto no encontrado'}
         </h2>
-        {loadError && status === 'error' && <p className="text-gray-600">{loadError}</p>}
+        {loadError && status === 'error' && <p className="text-jm-muted-strong">{loadError}</p>}
         <div className="flex gap-3">
           {status === 'error' && <Button onClick={() => void load()}>Reintentar</Button>}
           <Button variant="outline" onClick={() => navigate('/admin')}>Volver al panel</Button>
@@ -79,6 +88,9 @@ export function AdminProductDetail() {
     try {
       const result = await deleteProductPermanently(row.id, confirmation);
       toast.success(`Producto «${result.name ?? row.name ?? ''}» (${result.sku ?? row.product_code ?? 'sin SKU'}) eliminado permanentemente`);
+      if (result.preservedOrderLines) {
+        toast.info(`Se conservaron ${result.preservedOrderLines} línea(s) de venta con su nombre, SKU, cantidad y precio.`);
+      }
       if (result.orphanedImages.length > 0) {
         toast.warning(
           `${result.orphanedImages.length} imagen(es) del producto no se pudieron borrar del almacenamiento. Ya no las usa ningún producto y pueden limpiarse más tarde.`
@@ -115,43 +127,49 @@ export function AdminProductDetail() {
         toast.info('No hay cambios que guardar');
         return;
       }
-      setRow(result.row);
-      setFormVersion((v) => v + 1); // recarga el formulario con lo guardado
       toast.success('Producto actualizado');
       if (result.cleanup?.skipped) {
         toast.warning('No se pudieron limpiar las imágenes antiguas; quedan en el almacenamiento.');
       }
+      // Solo tras el UPDATE confirmado: vuelve a Productos y resalta el editado.
+      navigate('/admin', { state: { highlightId: result.row.id } });
     } catch (e) {
+      // Error: se queda en el formulario sin perder lo escrito.
       toast.error(e instanceof Error ? e.message : 'No se pudo guardar el producto.');
     }
   };
 
   return (
-    <div className="min-h-screen bg-[#f5f5f7]">
-      <div className="max-w-[1200px] mx-auto px-4 py-8">
-        <Button variant="ghost" onClick={() => navigate('/admin')} className="mb-6">
-          <ArrowLeft className="w-4 h-4 mr-2" />
+    <AdminShell
+      title="Editar Producto"
+      eyebrow={
+        <Button variant="ghost" size="sm" onClick={() => navigate('/admin')} className="-ml-2 mb-1 text-jm-muted-strong">
+          <ArrowLeft className="size-4" />
           Volver al panel
         </Button>
-
-        <div className="flex flex-wrap items-center gap-3 mb-8">
-          <h1 className="text-3xl font-bold text-[#1a1f3a] mr-2">Editar Producto</h1>
-          <span className="text-sm text-gray-600">
-            SKU: <strong data-testid="product-sku">{row.product_code ?? '—'}</strong>
+      }
+      description={
+        <span className="mt-1 flex flex-wrap items-center gap-2">
+          <span className="rounded-full bg-jm-lavender-soft px-2.5 py-0.5 text-xs text-jm-muted-strong">
+            SKU: <strong data-testid="product-sku" className="font-mono font-semibold text-jm-text">{row.product_code ?? '—'}</strong>
           </span>
-          <Badge className={active ? 'bg-green-100 text-green-800' : 'bg-gray-100 text-gray-800'}>
+          <Badge variant={active ? 'success' : 'neutral'}>
             {active ? 'Activo' : 'Inactivo'}
           </Badge>
+        </span>
+      }
+      actions={
           <Button
             variant="outline"
             onClick={() => void handleToggleActive()}
             disabled={toggling || deleting}
-            className={active ? 'text-red-600 hover:text-red-700' : 'text-green-600 hover:text-green-700'}
+            className={active ? 'text-jm-danger hover:!text-jm-danger hover:!border-jm-danger/40 hover:!bg-jm-danger-soft' : 'text-jm-vibrant-ink hover:!text-jm-vibrant-ink hover:!bg-jm-vibrant-soft'}
           >
-            {active ? <PowerOff className="w-4 h-4 mr-2" /> : <Power className="w-4 h-4 mr-2" />}
+            {active ? <PowerOff className="size-4" /> : <Power className="size-4" />}
             {active ? 'Desactivar' : 'Activar'}
           </Button>
-        </div>
+      }
+    >
 
         <ProductForm
           key={formVersion}
@@ -163,21 +181,24 @@ export function AdminProductDetail() {
           onCancel={() => navigate('/admin')}
         />
 
-        <section aria-labelledby="danger-zone" className="mt-10 rounded-lg border border-red-200 bg-white p-6">
-          <h2 id="danger-zone" className="text-lg font-semibold text-red-700">Zona de peligro</h2>
-          <p className="mt-1 mb-4 text-sm text-gray-600">
+        <section aria-labelledby="danger-zone" className="mt-8 flex flex-col gap-4 rounded-[calc(var(--radius)+4px)] border border-jm-danger/25 bg-jm-danger-soft/60 p-5 md:flex-row md:items-center md:justify-between md:p-6">
+          <div>
+          <h2 id="danger-zone" className="text-lg font-semibold text-jm-danger">Zona de peligro</h2>
+          <p className="mt-1 max-w-2xl text-sm text-jm-muted-strong">
             Para ocultar el producto usa «Desactivar». La eliminación permanente borra el producto de la base de datos y no
-            se puede deshacer.
+            se puede deshacer. Las ventas registradas se conservan.
           </p>
+          </div>
           <Button
-            className="bg-red-600 text-white hover:bg-red-700"
+            variant="destructive"
+            className="shrink-0"
             onClick={() => {
               setDeleteError(null);
               setDeleteOpen(true);
             }}
             disabled={deleting || toggling}
           >
-            <Trash2 className="w-4 h-4 mr-2" />
+            <Trash2 className="size-4" />
             Eliminar permanentemente
           </Button>
         </section>
@@ -191,7 +212,6 @@ export function AdminProductDetail() {
           error={deleteError}
           onConfirm={(c) => void handleDelete(c)}
         />
-      </div>
-    </div>
+    </AdminShell>
   );
 }

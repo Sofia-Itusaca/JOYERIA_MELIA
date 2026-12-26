@@ -1,16 +1,21 @@
-import { useEffect } from 'react';
+import { useEffect, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useApp } from '../context/AppContext';
 import { useAuth } from '../context/AuthContext';
 import { Button } from '../components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../components/ui/tabs';
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/card';
-import { User, Package, MapPin, LogOut } from 'lucide-react';
+import { User, Package, MapPin, LogOut, Pencil, LayoutDashboard } from 'lucide-react';
 import { mockOrders } from '../data/mock-data';
 import { Badge } from '../components/ui/badge';
 import { useState } from 'react';
 import { Input } from '../components/ui/input';
+import { Label } from '../components/ui/label';
+import { EmptyState } from '../components/shop/EmptyState';
+import { Sheet } from '../components/shop/Sheet';
+import { Tooltip, TooltipContent, TooltipTrigger } from '../components/ui/tooltip';
 import { useLocation } from "react-router-dom";
+import { formatPEN } from '../../lib/products';
 
 export function ProfilePage() {
   const { currentUser, logout, updateUser } = useApp();
@@ -56,20 +61,20 @@ export function ProfilePage() {
 
   const userOrders = mockOrders.filter(order => order.userId === currentUser.id);
 
-  const getStatusColor = (status: string) => {
+  const getStatusVariant = (status: string) => {
     switch (status) {
       case 'delivered':
-        return 'bg-green-100 text-green-800';
+        return 'success' as const;
       case 'processing':
-        return 'bg-blue-100 text-blue-800';
+        return 'info' as const;
       case 'shipped':
-        return 'bg-purple-100 text-purple-800';
+        return 'soft' as const;
       case 'pending':
-        return 'bg-yellow-100 text-yellow-800';
+        return 'warning' as const;
       case 'cancelled':
-        return 'bg-red-100 text-red-800';
+        return 'danger' as const;
       default:
-        return 'bg-gray-100 text-gray-800';
+        return 'neutral' as const;
     }
   };
 
@@ -90,38 +95,61 @@ export function ProfilePage() {
     }
   };
 
-  return (
-    <div className="min-h-screen bg-[#f5f5f7]">
-      <div className="max-w-6xl mx-auto px-4 py-8">
-        <div className="flex items-center justify-between mb-8">
-          <h1 className="text-3xl font-bold text-[#1a1f3a]">Mi Perfil</h1>
-          <Button
-            variant="outline"
-            onClick={handleLogout}
-            className="text-red-600 hover:text-red-700 hover:bg-red-50"
-          >
-            <LogOut className="w-4 h-4 mr-2" />
-            Cerrar Sesión
-          </Button>
-        </div>
+  const initial = (currentUser.name || currentUser.email || '?').trim().charAt(0).toUpperCase();
+  // Compacto en móvil (menos relleno y letra) y como antes desde sm.
+  const field = (label: string, value: ReactNode, className = '') => (
+    <div data-profile-field className={`min-w-0 rounded-xl bg-jm-lavender-soft/70 px-3 py-2 sm:rounded-2xl sm:p-4 ${className}`}>
+      <p className="mb-0.5 text-[10.5px] font-medium uppercase tracking-[0.08em] text-jm-muted-strong sm:mb-1 sm:text-xs">{label}</p>
+      <div className="break-words text-sm font-medium text-jm-text sm:text-base">{value}</div>
+    </div>
+  );
 
-        <Tabs defaultValue="info" className="space-y-6">
-          <TabsList className="bg-white">
+  return (
+    <div className="mx-auto max-w-5xl px-4 pb-10 pt-5 lg:px-8 lg:pt-8">
+        {/* Cabecera del perfil */}
+        <section className="jm-mesh relative mb-3 flex items-center overflow-hidden rounded-3xl p-3.5 pr-16 text-white sm:mb-6 sm:rounded-[28px] sm:p-6 sm:pr-20 md:p-8 md:pr-24">
+          <div className="flex min-w-0 items-center gap-3 sm:gap-4">
+            <span className="grid size-11 shrink-0 place-items-center rounded-full bg-white text-lg font-semibold text-jm-primary shadow-jm-md sm:size-16 sm:text-2xl" aria-hidden>
+              {initial}
+            </span>
+            <div className="min-w-0">
+              <h1 className="text-lg font-semibold leading-tight text-white sm:text-2xl md:text-3xl">Mi Perfil</h1>
+              <p className="truncate text-xs text-white/80 sm:text-sm">{currentUser.email}</p>
+            </div>
+          </div>
+          {/* Cerrar sesión: solo icono, con nombre accesible y tooltip; misma acción que antes. */}
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <button
+                type="button"
+                onClick={() => void handleLogout()}
+                aria-label="Cerrar sesión"
+                className="jm-glass-dark absolute right-2.5 top-2.5 grid size-11 place-items-center rounded-full border border-white/25 bg-white/10 text-white transition-colors duration-200 hover:bg-white/20 sm:right-4 sm:top-4 md:right-5 md:top-5"
+              >
+                <LogOut className="size-[18px]" aria-hidden />
+              </button>
+            </TooltipTrigger>
+            <TooltipContent side="left">Cerrar sesión</TooltipContent>
+          </Tooltip>
+        </section>
+
+        <Tabs defaultValue="info" className="space-y-3 sm:space-y-5">
+          <TabsList className="jm-scroll-x w-full max-w-full justify-start sm:w-fit">
             
-            <TabsTrigger value="info">
-              <User className="w-4 h-4 mr-2" />
+            <TabsTrigger value="info" className="flex-none">
+              <User className="size-4" />
               Información
             </TabsTrigger>
 
             {!isAdmin && (
               <>
-                <TabsTrigger value="orders">
-                  <Package className="w-4 h-4 mr-2" />
+                <TabsTrigger value="orders" className="flex-none">
+                  <Package className="size-4" />
                   Mis Pedidos
                 </TabsTrigger>
 
-                <TabsTrigger value="address">
-                  <MapPin className="w-4 h-4 mr-2" />
+                <TabsTrigger value="address" className="flex-none">
+                  <MapPin className="size-4" />
                   Dirección
                 </TabsTrigger>
               </>
@@ -130,45 +158,41 @@ export function ProfilePage() {
           </TabsList>
 
           <TabsContent value="info">
-            <Card>
-              <CardHeader className="flex flex-row items-center justify-between">
-                <CardTitle>INFORMACIÓN PERSONAL</CardTitle>
+            <Card className="gap-3 sm:gap-6">
+              <CardHeader className="flex flex-row items-center justify-between gap-3 px-4 pt-3.5 sm:px-6 sm:pt-6">
+                <CardTitle className="text-base sm:text-lg">Información personal</CardTitle>
 
                 <Button
-                  className="bg-[#5b4c9f] hover:bg-[#4a3d85]"
+                  variant="secondary"
+                  size="sm"
                   onClick={() => setShowEdit(true)}
+                  className="h-8 px-3 sm:h-9"
                 >
+                  <Pencil className="size-3.5" />
                   Editar
                 </Button>
               </CardHeader>
-              <CardContent className="space-y-4">
-                <div className="grid md:grid-cols-2 gap-4">
-                  <div>
-                    <p className="text-sm text-gray-600 mb-1">Nombre</p>
-                    <p className="font-medium text-[#1a1f3a]">{currentUser.name}</p>
-                  </div>
-                  <div>
-                    <p className="text-sm text-gray-600 mb-1">Email</p>
-                    <p className="font-medium text-[#1a1f3a]">{currentUser.email}</p>
-                  </div>
-                  <div>
-                    <p className="text-sm text-gray-600 mb-1">Teléfono</p>
-                    <p className="font-medium text-[#1a1f3a]">{currentUser.phone}</p>
-                  </div>
-                  <div>
-                    <p className="text-sm text-gray-600 mb-1">Tipo de cuenta</p>
-                    <Badge className={isAdmin ? 'bg-[#5b4c9f]' : 'bg-gray-500'}>
+              <CardContent className="space-y-4 px-4 [&:last-child]:pb-4 sm:px-6 sm:[&:last-child]:pb-6">
+                {/* Móvil: Nombre | Teléfono, Email a todo el ancho, Tipo de cuenta. Desde md, el orden de siempre. */}
+                <div className="grid grid-cols-2 gap-2 sm:gap-3">
+                  {field('Nombre', currentUser.name, 'order-1')}
+                  {field('Email', currentUser.email, 'order-3 col-span-2 md:order-2 md:col-span-1')}
+                  {field('Teléfono', currentUser.phone, 'order-2 md:order-3')}
+                  {field(
+                    'Tipo de cuenta',
+                    <Badge variant={isAdmin ? 'default' : 'soft'}>
                         {isAdmin ? 'Administrador' : 'Cliente'}
-                      </Badge>
-                  </div>
+                      </Badge>,
+                    'order-4 col-span-2 md:col-span-1'
+                  )}
                 </div>
 
                 {isAdmin && (
-                  <div className="mt-6 pt-6 border-t border-border">
+                  <div className="mt-4 border-t border-jm-border pt-4 sm:mt-6 sm:pt-6">
                     <Button
                       onClick={() => navigate('/admin')}
-                      className="bg-[#5b4c9f] hover:bg-[#4a3d85]"
                     >
+                      <LayoutDashboard className="size-4" />
                       Ir al Panel de Administrador
                     </Button>
                   </div>
@@ -184,139 +208,136 @@ export function ProfilePage() {
               </CardHeader>
               <CardContent>
                 {userOrders.length === 0 ? (
-                  <div className="text-center py-12">
-                    <Package className="w-16 h-16 text-gray-400 mx-auto mb-4" />
-                    <p className="text-gray-600 mb-4">No tienes pedidos todavía</p>
-                    <Button
-                      onClick={() => navigate('/catalogo')}
-                      className="bg-[#5b4c9f] hover:bg-[#4a3d85]"
-                    >
-                      Explorar productos
-                    </Button>
-                  </div>
+                  <EmptyState
+                    icon={Package}
+                    title="No tienes pedidos todavía"
+                    action={
+                      <Button onClick={() => navigate('/catalogo')}>
+                        Explorar productos
+                      </Button>
+                    }
+                  />
                 ) : (
-                  <div className="space-y-4">
+                  <ul className="space-y-3">
                     {userOrders.map((order) => (
-                      <div
+                      <li
                         key={order.id}
-                        className="border border-border rounded-lg p-4 hover:shadow-md transition-shadow"
+                        className="rounded-2xl border border-jm-border p-4 transition-shadow duration-200 hover:shadow-jm-sm"
                       >
-                        <div className="flex items-start justify-between mb-3">
+                        <div className="mb-3 flex items-start justify-between gap-3">
                           <div>
-                            <p className="font-semibold text-[#1a1f3a]">
+                            <p className="font-semibold text-jm-text">
                               Pedido #{order.id.slice(0, 8).toUpperCase()}
                             </p>
-                            <p className="text-sm text-gray-600 mt-1">{order.date}</p>
+                            <p className="mt-0.5 text-sm text-jm-muted-strong">{order.date}</p>
                           </div>
-                          <Badge className={getStatusColor(order.status)}>
+                          <Badge variant={getStatusVariant(order.status)}>
                             {getStatusText(order.status)}
                           </Badge>
                         </div>
 
-                        <div className="space-y-2 mb-3">
+                        <div className="mb-3 space-y-2">
                           {order.items.map((item, index) => (
                             <div key={index} className="flex items-center gap-3 text-sm">
                               <img
                                 src={item.product.materials[0].images[0]}
                                 alt={item.product.name}
-                                className="w-12 h-12 object-cover rounded"
+                                className="size-12 rounded-xl bg-jm-lavender-soft object-cover"
                               />
                               <div className="flex-1">
-                                <p className="font-medium text-[#1a1f3a]">{item.product.name}</p>
-                                <p className="text-gray-600">Cantidad: {item.quantity}</p>
+                                <p className="font-semibold text-jm-text">{item.product.name}</p>
+                                <p className="text-jm-muted-strong">Cantidad: {item.quantity}</p>
                               </div>
                             </div>
                           ))}
                         </div>
 
-                        <div className="flex items-center justify-between pt-3 border-t border-border">
-                          <span className="text-sm text-gray-600">Total</span>
-                          <span className="text-lg font-bold text-[#5b4c9f]">
-                            ${order.total.toLocaleString()}
+                        <div className="flex items-center justify-between border-t border-jm-border pt-3">
+                          <span className="text-sm text-jm-muted-strong">Total</span>
+                          <span className="text-lg font-semibold text-jm-primary tabular">
+                            {formatPEN(order.total)}
                           </span>
                         </div>
-                      </div>
+                      </li>
                     ))}
-                  </div>
+                  </ul>
                 )}
               </CardContent>
             </Card>
           </TabsContent>
 
           <TabsContent value="address">
-            <Card>
-              <CardHeader className="flex flex-row items-center justify-between">
-                <CardTitle>DIRECCIÓN</CardTitle>
+            <Card className="gap-3 sm:gap-6">
+              <CardHeader className="flex flex-row items-center justify-between gap-3 px-4 pt-3.5 sm:px-6 sm:pt-6">
+                <CardTitle className="text-base sm:text-lg">Dirección</CardTitle>
 
                 <Button
-                className="bg-[#5b4c9f] hover:bg-[#4a3d85]"
+                variant="secondary"
+                size="sm"
                 onClick={() => setShowEdit(true)}
+                className="h-8 px-3 sm:h-9"
                 >
+                <Pencil className="size-3.5" />
                 Editar
                 </Button>
 
                 </CardHeader>
-              <CardContent>
-                <div className="space-y-4">
-                  <div>
-                    <p className="text-sm text-gray-600 mb-1">Dirección registrada</p>
-                    {/* PENDIENTE: no existe todavía un almacenamiento de direcciones para cuentas de Supabase Auth. */}
-                    <p className="font-medium text-gray-500">Aún no disponible</p>
-                  </div>
-                  <div>
-                    <p className="text-sm text-gray-600 mb-1">Teléfono de contacto</p>
-                    <p className="font-medium text-[#1a1f3a]">{currentUser.phone}</p>
-                  </div>
+              <CardContent className="px-4 [&:last-child]:pb-4 sm:px-6 sm:[&:last-child]:pb-6">
+                <div className="grid gap-2 sm:gap-3 md:grid-cols-2">
+                  {/* PENDIENTE: no existe todavía un almacenamiento de direcciones para cuentas de Supabase Auth. */}
+                  {field('Dirección registrada', <span className="text-jm-muted-strong">Aún no disponible</span>)}
+                  {field('Teléfono de contacto', currentUser.phone)}
                 </div>
               </CardContent>
             </Card>
           </TabsContent>
         </Tabs>
-        {showEdit && (
-          <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-            <div className="bg-white rounded-lg p-6 w-full max-w-md">
 
-              <div className="flex justify-between items-center mb-4">
-                <h2 className="text-lg font-semibold">
-                  Editar Información
-                </h2>
-
-                <button
-                  onClick={() => setShowEdit(false)}
-                  className="text-gray-400 text-xl"
-                >
-                  ✕
-                </button>
-              </div>
-
+        <Sheet open={showEdit} onOpenChange={setShowEdit} title="Editar Información">
               <div className="space-y-4">
 
+                <div className="space-y-2">
+                <Label htmlFor="profile-name">Nombre</Label>
                 <Input
+                  id="profile-name"
                   placeholder="Nombre"
+                  autoComplete="name"
                   value={formData.name}
                   onChange={(e) =>
                     setFormData({ ...formData, name: e.target.value })
                   }
                 />
+                </div>
 
                 {/* El correo pertenece a la cuenta de Supabase Auth y no se edita aquí. */}
+                <div className="space-y-2">
+                <Label htmlFor="profile-email">Email</Label>
                 <Input
+                  id="profile-email"
                   aria-label="Email"
                   value={currentUser.email}
                   readOnly
                   disabled
                 />
+                </div>
 
+                <div className="space-y-2">
+                <Label htmlFor="profile-phone">Teléfono</Label>
                 <Input
+                  id="profile-phone"
                   placeholder="Teléfono"
+                  autoComplete="tel"
+                  inputMode="tel"
                   value={formData.phone}
                   onChange={(e) =>
                     setFormData({ ...formData, phone: e.target.value })
                   }
                 />
+                </div>
 
                 <Button
-                  className="w-full bg-[#5b4c9f]"
+                  size="lg"
+                  className="w-full"
                   disabled={saving}
                   onClick={() => void handleSave()}
                 >
@@ -324,11 +345,7 @@ export function ProfilePage() {
                 </Button>
 
               </div>
-
-            </div>
-          </div>
-        )}
-      </div>
+        </Sheet>
     </div>
   );
 }

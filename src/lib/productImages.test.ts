@@ -9,6 +9,11 @@ vi.mock('./supabase', () => ({
 }));
 
 import { cleanupUnusedImages, MAX_IMAGE_BYTES, objectPathFromUrl, uploadProductImages, validateImageFile } from './productImages';
+import { optimizeImage } from './imageOptimizer';
+import { setPublicImageVerifier } from './optimizedImageRegistry';
+
+/** Archivo tal como lo deja el optimizador (motor simulado de los tests). */
+const optimized = async (name: string) => (await optimizeImage(imageFile(name, 'image/png'))).file;
 
 beforeEach(() => {
   backend.current = createProductsBackend();
@@ -44,25 +49,25 @@ describe('Validación de imágenes (simulada, sin Supabase)', () => {
 
 describe('Subida a Storage (simulada)', () => {
   it('el admin sube con nombre UUID + extensión, sin usar el nombre original', async () => {
-    const [up] = await uploadProductImages([imageFile('mi foto ../../x.png', 'image/png')]);
-    expect(up.path).toMatch(/^[0-9a-f-]{36}\.png$/);
+    const [up] = await uploadProductImages([await optimized('mi foto ../../x.png')]);
+    expect(up.path).toMatch(/^[0-9a-f-]{36}\.webp$/);
     expect(up.url).toBe(STORAGE_BASE + up.path);
     expect(backend.current!.state.objects.has(up.path)).toBe(true);
   });
 
   it('9. un usuario no administrador no puede subir (rechazo del servidor simulado)', async () => {
     backend.current!.state.role = 'client';
-    await expect(uploadProductImages([imageFile('a.png', 'image/png')])).rejects.toThrow(/No tienes permiso para subir imágenes/);
+    await expect(uploadProductImages([await optimized('a.png')])).rejects.toThrow(/No tienes permiso para subir imágenes/);
     expect(backend.current!.state.objects.size).toBe(0);
   });
 
   it('sin políticas de Storage (estado actual de producción) también el admin es rechazado, con mensaje claro', async () => {
     backend.current!.state.storagePolicies = false;
-    await expect(uploadProductImages([imageFile('a.png', 'image/png')])).rejects.toThrow(/políticas de Storage/);
+    await expect(uploadProductImages([await optimized('a.png')])).rejects.toThrow(/políticas de Storage/);
   });
 
   it('si falla una subida, borra las ya subidas en el mismo lote', async () => {
-    const files = [imageFile('a.png', 'image/png'), imageFile('b.png', 'image/png')];
+    const files = [await optimized('a.png'), await optimized('b.png')];
     const original = backend.current!.client.storage.from('products').upload;
     let calls = 0;
     backend.current!.client.storage.from = ((bucket: string) => {
@@ -83,6 +88,31 @@ describe('Subida a Storage (simulada)', () => {
     }) as never;
     void original;
     await expect(uploadProductImages(files)).rejects.toThrow(/tamaño máximo/);
+    expect(backend.current!.state.objects.size).toBe(0);
+  });
+});
+
+describe('Subida solo de imágenes optimizadas', () => {
+  it('rechaza un archivo que no pasó por el optimizador y no sube nada', async () => {
+    await expect(uploadProductImages([imageFile('original.png', 'image/png')])).rejects.toThrow(/no se ha optimizado/);
+    expect(backend.current!.state.objects.size).toBe(0);
+    expect(backend.current!.state.log.filter((l) => l.op === 'upload')).toHaveLength(0);
+  });
+
+  it('sube con MIME image/webp', async () => {
+    const seen: unknown[] = [];
+    const from = backend.current!.client.storage.from.bind(backend.current!.client.storage);
+    backend.current!.client.storage.from = ((bucket: string) => {
+      const api = from(bucket);
+      return { ...api, upload: (path: string, f: Blob, opts?: unknown) => (seen.push(opts), api.upload(path, f, opts)) };
+    }) as never;
+    await uploadProductImages([await optimized('a.png')]);
+    expect(seen[0]).toMatchObject({ contentType: 'image/webp', upsert: false });
+  });
+
+  it('si la imagen subida no se puede visualizar, la borra y no devuelve referencias', async () => {
+    setPublicImageVerifier(async () => false);
+    await expect(uploadProductImages([await optimized('a.png'), await optimized('b.png')])).rejects.toThrow(/no se pudo comprobar/);
     expect(backend.current!.state.objects.size).toBe(0);
   });
 });

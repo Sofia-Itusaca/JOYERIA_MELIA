@@ -73,7 +73,7 @@ beforeEach(() => {
   Object.values(toast).forEach((f) => typeof f === 'function' && 'mockClear' in f && (f as ReturnType<typeof vi.fn>).mockClear());
 });
 
-describe('Eliminar permanentemente (F1.2, simulado)', () => {
+describe('Eliminar permanentemente (simulado; servidor con F2 salvo que se indique)', () => {
   it('1. el admin elimina un producto sin pedidos: borra solo su imagen exclusiva, vuelve al panel y actualiza contadores', async () => {
     const { others } = seed();
     const router = renderAt('/admin/producto/p-test');
@@ -141,8 +141,9 @@ describe('Eliminar permanentemente (F1.2, simulado)', () => {
     expect(removeCalls()).toHaveLength(0);
   });
 
-  it('5. un producto con pedidos no se elimina: el diálogo explica el motivo y no se toca Storage', async () => {
+  it('5. con la propuesta anterior (F1.2) un producto con pedidos no se elimina: el diálogo explica el motivo y no se toca Storage', async () => {
     seed();
+    st().deleteRpcVersion = 'F1.2';
     st().orderProductIds.add('p-test');
     renderAt('/admin/producto/p-test');
     const { user, dialog } = await openDialog();
@@ -245,5 +246,65 @@ describe('Eliminar permanentemente (F1.2, simulado)', () => {
     await waitFor(() => expect(st().rows[0].active).toBe(true));
     expect(rpcCalls()).toHaveLength(0);
     expect(screen.getByRole('button', { name: 'Eliminar permanentemente' })).toBeEnabled();
+  });
+
+  it('12. con ventas históricas (F2): se elimina y cada venta conserva nombre, SKU, cantidad y precio; pedidos y totales intactos', async () => {
+    seed();
+    st().orders = [{ id: 'o-1', total: 7.5, status: 'entregado' }, { id: 'o-2', total: 32.5, status: 'pendiente' }];
+    st().orderLines = [
+      { id: 'l-1', order_id: 'o-1', product_id: 'p-test', quantity: 3, price: 2.5, product_name: null, product_code: null },
+      { id: 'l-2', order_id: 'o-2', product_id: 'p-test', quantity: 1, price: 2.5, product_name: 'Nombre en la venta', product_code: 'PROD014' },
+      { id: 'l-3', order_id: 'o-2', product_id: 'p-1', quantity: 2, price: 15, product_name: null, product_code: null },
+    ];
+    const ordersBefore = structuredClone(st().orders);
+    const otherLineBefore = structuredClone(st().orderLines[2]);
+    const totals = () => st().orders.map((o) => [o.id, st().orderLines.filter((l) => l.order_id === o.id).reduce((t, l) => t + l.quantity * l.price, 0)]);
+    const totalsBefore = totals();
+
+    const router = renderAt('/admin/producto/p-test');
+    const { user, dialog } = await openDialog();
+    expect(within(dialog).getByTestId('delete-history-note')).toHaveTextContent('Las ventas registradas no se borran ni se modifican');
+    await user.type(within(dialog).getByLabelText(/para confirmar/), 'ELIMINAR');
+    await user.click(within(dialog).getByRole('button', { name: 'Eliminar permanentemente' }));
+
+    await waitFor(() => expect(router.state.location.pathname).toBe('/admin'));
+    expect(st().rows.map((r) => r.id)).toEqual(['p-1', 'p-2']);
+    expect(st().orderLines).toHaveLength(3);
+    expect(st().orderLines[0]).toEqual({ id: 'l-1', order_id: 'o-1', product_id: null, quantity: 3, price: 2.5, product_name: 'PRUEBA TÉCNICA F1 - NO COMPRAR', product_code: 'PROD014' });
+    // Una copia ya guardada en la venta no se sobrescribe con el nombre actual
+    expect(st().orderLines[1]).toMatchObject({ product_id: null, quantity: 1, price: 2.5, product_name: 'Nombre en la venta', product_code: 'PROD014' });
+    expect(st().orderLines[2]).toEqual(otherLineBefore);
+    expect(st().orders).toEqual(ordersBefore);
+    expect(totals()).toEqual(totalsBefore);
+    expect(vi.mocked(toast.info)).toHaveBeenCalledWith(expect.stringContaining('Se conservaron 2 línea(s) de venta'));
+    // Imágenes: solo la exclusiva
+    expect(removeCalls()[0].payload).toEqual(['0d9f1c2e-3b4a-4c5d-8e6f-7a8b9c0d1e2f.png']);
+  });
+
+  it('13. sin ventas (F2) no se anuncia ninguna línea conservada', async () => {
+    seed();
+    const res = await deleteProductPermanently('p-test', 'ELIMINAR');
+    expect(res.preservedOrderLines).toBe(0);
+    expect(res.keptSharedImages).toEqual([SHARED]);
+  });
+
+  it('14. una segunda petición repetida no borra nada más ni toca Storage', async () => {
+    seed();
+    await deleteProductPermanently('p-test', 'ELIMINAR');
+    const removesAfterFirst = removeCalls().length;
+    await expect(deleteProductPermanently('p-test', 'ELIMINAR')).rejects.toThrow('ya no existe');
+    expect(st().rows.map((r) => r.id)).toEqual(['p-1', 'p-2']);
+    expect(removeCalls()).toHaveLength(removesAfterFirst);
+    expect([...st().objects]).toEqual(['compartida.jpg']);
+  });
+
+  it('15. si otra tabla depende del producto (F2), no se elimina nada y las ventas siguen vinculadas', async () => {
+    seed();
+    st().orderLines = [{ id: 'l-1', order_id: 'o-1', product_id: 'p-test', quantity: 1, price: 2.5, product_name: null, product_code: null }];
+    st().orderProductIds.add('p-test');
+    await expect(deleteProductPermanently('p-test', 'ELIMINAR')).rejects.toThrow('otros datos dependen');
+    expect(st().rows).toHaveLength(3);
+    expect(st().orderLines[0].product_id).toBe('p-test');
+    expect(removeCalls()).toHaveLength(0);
   });
 });

@@ -3,7 +3,11 @@ import { useNavigate } from 'react-router-dom';
 import { mockOrders } from '../data/mock-data';
 import { Button } from '../components/ui/button';
 import { Badge } from '../components/ui/badge';
-import { ArrowLeft, Package } from 'lucide-react';
+import { ArrowLeft, Package, Search } from 'lucide-react';
+import { Input } from '../components/ui/input';
+import { AdminShell } from '../components/admin/AdminShell';
+import { EmptyState } from '../components/shop/EmptyState';
+import { formatPEN, materialLabel } from '../../lib/products';
 import {
   Select,
   SelectContent,
@@ -30,64 +34,60 @@ const processingOrders = 0;
   const totalRevenue = mockOrders.reduce((sum, o) => sum + o.total, 0);
 
   return (
-    <div className="min-h-screen bg-[#f5f5f7]">
-      <div className="max-w-[1600px] mx-auto px-4 py-8">
-        <Button
-          variant="ghost"
-          onClick={() => navigate('/admin')}
-          className="mb-6"
-        >
-          <ArrowLeft className="w-4 h-4 mr-2" />
+    <AdminShell
+      title="Gestión de Pedidos"
+      description="Pedidos de demostración mientras se conecta el registro real de pedidos."
+      eyebrow={
+        <Button variant="ghost" size="sm" onClick={() => navigate('/admin')} className="-ml-2 mb-1 text-jm-muted-strong">
+          <ArrowLeft className="size-4" />
           Volver al panel
         </Button>
-
-        <h1 className="text-3xl font-bold text-[#1a1f3a] mb-8">Gestión de Pedidos</h1>
-
-        {/* Stats Cards */}
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-8">
-          <div className="bg-white rounded-lg p-3 md:p-5 shadow-sm text-center">
-            <p className="text-xs md:text-sm text-gray-600 leading-tight">
-              Total Pedidos
-            </p>
-            <p className="text-xl md:text-2xl font-bold text-[#1a1f3a] mt-1">
-              {totalOrders}
+      }
+    >
+        {/* Stats Cards (bento) */}
+        <div className="mb-6 grid grid-cols-2 gap-3 md:grid-cols-4 md:gap-4">
+          <div className="jm-mesh col-span-2 flex flex-col justify-between rounded-3xl p-5 text-white md:col-span-1 md:row-span-1">
+            <p className="text-sm text-white/80">Ingresos Totales</p>
+            <p className="mt-3 text-3xl font-semibold tracking-tight text-white tabular">
+              {formatPEN(totalRevenue)}
             </p>
           </div>
-          <div className="bg-white rounded-lg p-3 md:p-6 shadow-sm text-center">
-            <p className="text-xs md:text-sm text-gray-600 leading-tight">Pendientes</p>
-            <p className="text-xl md:text-2xl font-bold text-yellow-600 mt-1">{pendingOrders}</p>
+          <div className="jm-card p-4 md:p-5">
+            <p className="text-xs text-jm-muted-strong md:text-sm">Total Pedidos</p>
+            <p className="mt-2 text-2xl font-semibold text-jm-text tabular md:text-3xl">{totalOrders}</p>
           </div>
-          <div className="bg-white rounded-lg p-3 md:p-6 shadow-sm text-center">
-            <p className="text-xs md:text-sm text-gray-600 leading-tight">En Proceso</p>
-            <p className="text-xl md:text-2xl font-bold text-blue-600 mt-1">{processingOrders}</p>
+          <div className="rounded-[calc(var(--radius)+4px)] border border-jm-border bg-jm-warning-soft p-4 md:p-5">
+            <p className="text-xs text-jm-warning md:text-sm">Pendientes</p>
+            <p className="mt-2 text-2xl font-semibold text-jm-text tabular md:text-3xl">{pendingOrders}</p>
           </div>
-          <div className="bg-white rounded-lg p-3 md:p-6 shadow-sm text-center">
-            <p className="text-xs md:text-sm text-gray-600 leading-tight">Ingresos Totales</p>
-            <p className="text-xl md:text-2xl font-bold text-[#5b4c9f] mt-1">
-              ${totalRevenue.toLocaleString()}
-            </p>
+          <div className="rounded-[calc(var(--radius)+4px)] border border-jm-border bg-jm-info-soft p-4 md:p-5">
+            <p className="text-xs text-jm-info md:text-sm">En Proceso</p>
+            <p className="mt-2 text-2xl font-semibold text-jm-text tabular md:text-3xl">{processingOrders}</p>
           </div>
         </div>
 
         {/* Filter */}
-        <div className="bg-white rounded-lg p-4 shadow-sm mb-6">
-          <div className="flex flex-col md:flex-row gap-3 items-center">
+        <div className="jm-card mb-5 p-4">
+          <div className="flex flex-col gap-3 md:flex-row md:items-center">
 
-            <div className="flex-1 relative w-full">
-              <input
+            <div className="relative w-full flex-1">
+              <label htmlFor="orders-search" className="sr-only">Buscar pedidos</label>
+              <Search className="pointer-events-none absolute left-3.5 top-1/2 z-10 size-4 -translate-y-1/2 text-jm-muted-strong" aria-hidden />
+              <Input
+                id="orders-search"
                 type="text"
                 placeholder="Buscar por ID, cliente..."
-                className="w-full border rounded-lg px-3 py-2"
+                className="pl-10"
               />
             </div>
 
             <div className="flex items-center gap-3">
-              <label className="font-medium text-[#1a1f3a] whitespace-nowrap">
+              <label id="orders-filter-label" className="whitespace-nowrap text-sm font-medium text-jm-text">
                 Filtrar:
               </label>
 
               <Select value={selectedStatus} onValueChange={setSelectedStatus}>
-                <SelectTrigger className="w-40">
+                <SelectTrigger className="w-44" aria-labelledby="orders-filter-label">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -106,86 +106,81 @@ const processingOrders = 0;
         </div>
 
         {/* Orders List */}
-        <div className="space-y-6">
+        <div className="space-y-4">
           {filteredOrders.length === 0 ? (
-            <div className="bg-white rounded-lg p-12 text-center shadow-sm">
-              <Package className="w-16 h-16 text-gray-400 mx-auto mb-4" />
-              <p className="text-gray-500 text-lg">No hay pedidos con este estado</p>
+            <div className="jm-card">
+              <EmptyState icon={Package} title="No hay pedidos con este estado" />
             </div>
           ) : (
             filteredOrders.map((order) => (
-              <div key={order.id} className="bg-white rounded-lg p-6 shadow-sm">
-                <div className="flex flex-col md:flex-row md:items-start gap-6">
-                  
-                  {/* Order Content */}
-<div className="w-full">
+              <article key={order.id} className="jm-card p-5 md:p-6">
 
   {/* Encabezado del pedido */}
-    <div className="flex items-start justify-between mb-4">
+    <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
     <div>
-      <h3 className="text-lg font-semibold text-[#1a1f3a] mb-1">
+      <h3 className="mb-0.5 text-lg font-semibold text-jm-text">
         Pedido #{order.id.slice(0, 8).toUpperCase()}
       </h3>
 
-      <p className="text-sm text-gray-600">
+      <p className="text-sm text-jm-muted-strong">
         {order.date}
       </p>
     </div>
 
     {/* Estados del pedido */}
-    <div className="flex items-center gap-2">
-      <Badge className="bg-green-100 text-green-800">
+    <div className="flex flex-wrap items-center gap-2">
+      <Badge variant="success">
         Pagado
       </Badge>
 
-      <Badge className="bg-gray-100 text-gray-800">
+      <Badge variant="neutral">
         Recojo en tienda
       </Badge>
     </div>
   </div>
 
   {/* Información del cliente - ANCHO COMPLETO */}
-  <div className="grid md:grid-cols-3 gap-4 mb-6 p-4 bg-[#f5f5f7] rounded-lg">
+  <dl className="mb-5 grid gap-3 rounded-2xl bg-jm-lavender-soft/70 p-4 md:grid-cols-3">
     
     <div>
-      <p className="text-xs text-gray-600 mb-1">
+      <dt className="mb-0.5 text-xs text-jm-muted-strong">
         Cliente
-      </p>
+      </dt>
 
-      <p className="font-medium text-[#1a1f3a]">
+      <dd className="font-medium text-jm-text">
         {order.userName}
-      </p>
+      </dd>
     </div>
 
     <div>
-      <p className="text-xs text-gray-600 mb-1">
+      <dt className="mb-0.5 text-xs text-jm-muted-strong">
         Teléfono
-      </p>
+      </dt>
 
-      <p className="font-medium text-[#1a1f3a]">
+      <dd className="font-medium text-jm-text">
         {order.userPhone}
-      </p>
+      </dd>
     </div>
 
     <div>
-      <p className="text-xs text-gray-600 mb-1">
+      <dt className="mb-0.5 text-xs text-jm-muted-strong">
         Dirección
-      </p>
+      </dt>
 
-      <p className="font-medium text-[#1a1f3a]">
+      <dd className="font-medium text-jm-text">
         {order.userAddress}
-      </p>
+      </dd>
     </div>
 
-  </div>
+  </dl>
 
   {/* Productos + Total */}
-  <div className="grid md:grid-cols-[1fr_260px] gap-6 items-end">
+  <div className="grid items-end gap-5 md:grid-cols-[1fr_240px]">
 
     {/* PRODUCTOS */}
     <div className="space-y-3">
 
-      <h4 className="font-semibold text-[#1a1f3a]">
+      <h4 className="text-sm font-semibold text-jm-text">
         Productos
       </h4>
 
@@ -198,17 +193,17 @@ const processingOrders = 0;
           <img
             src={item.product.materials[0].images[0]}
             alt={item.product.name}
-            className="w-16 h-16 object-cover rounded"
+            className="size-16 rounded-xl bg-jm-lavender-soft object-cover"
           />
 
           <div className="flex-1">
 
-            <p className="font-medium text-[#1a1f3a]">
+            <p className="font-semibold text-jm-text">
               {item.product.name}
             </p>
 
-            <p className="text-sm text-gray-600 capitalize">
-              {item.selectedMaterial.replace('-', ' ')}
+            <p className="text-sm text-jm-muted-strong">
+              {materialLabel(item.selectedMaterial)}
 
               {item.selectedSize &&
                 ` • Talla ${item.selectedSize}`}
@@ -217,7 +212,7 @@ const processingOrders = 0;
                 ` • ${item.selectedLength}cm`}
             </p>
 
-            <p className="text-sm text-gray-600">
+            <p className="text-sm text-jm-muted-strong">
               Cantidad: {item.quantity}
             </p>
 
@@ -229,28 +224,24 @@ const processingOrders = 0;
     </div>
 
     {/* TOTAL */}
-    <div className="p-4 bg-[#f5f5f7] rounded-lg w-fit min-w-[100px] max-w-full ml-auto">
+    <div className="rounded-2xl bg-jm-lavender p-4 md:text-right">
 
-      <p className="text-sm text-gray-600 mb-1">
+      <p className="mb-0.5 text-sm text-jm-primary">
         Total
       </p>
 
-      <p className="text-2xl font-bold text-[#5b4c9f]">
-        ${order.total.toLocaleString()}
+      <p className="text-2xl font-semibold text-jm-primary tabular">
+        {formatPEN(order.total)}
       </p>
 
     </div>
 
   </div>
 
-</div>
-
-                </div>
-              </div>
+              </article>
             ))
           )}
         </div>
-      </div>
-    </div>
+    </AdminShell>
   );
 }

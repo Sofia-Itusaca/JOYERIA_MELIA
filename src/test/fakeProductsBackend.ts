@@ -9,9 +9,12 @@
  *  - Trigger simulado que asigna product_code.
  *  - Storage: sin políticas (estado actual tras E1b) nadie puede subir/borrar;
  *    con `storagePolicies = true` (propuesta F1) solo el admin.
- *  - RPC admin_delete_product (propuesta F1.2) con las mismas reglas que el SQL:
- *    admin, confirmación ELIMINAR, generador de SKU seguro, sin líneas de pedido;
- *    devuelve las imágenes del bucket que ya no usa ningún otro producto.
+ *  - RPC admin_delete_product con las mismas reglas que el SQL:
+ *    · deleteRpcVersion 'F2' (por defecto, propuesta F2): admin, confirmación ELIMINAR,
+ *      generador de SKU seguro; copia nombre y SKU en las líneas de venta, las desvincula
+ *      (product_id = null) sin tocar cantidad, precio ni pedidos, y borra el producto;
+ *    · 'F1.2' (propuesta anterior): igual, pero se niega si hay líneas de pedido.
+ *    Devuelve las imágenes del bucket que ya no usa ningún otro producto.
  */
 import type { ProductRow } from '../lib/products';
 
@@ -25,6 +28,16 @@ const LEGACY_COLUMNS = [
 export const STORAGE_BASE = 'https://proyecto-ficticio.supabase.co/storage/v1/object/public/products/';
 
 type DbError = { code: string; message: string };
+
+export type OrderLine = {
+  id: string;
+  order_id: string;
+  product_id: string | null;
+  quantity: number;
+  price: number;
+  product_name: string | null;
+  product_code: string | null;
+};
 
 export function createProductsBackend() {
   const state = {
@@ -40,6 +53,10 @@ export function createProductsBackend() {
     deleteRpcAvailable: true,
     skuGeneratorSafe: true,
     orderProductIds: new Set<string>(),
+    /** F2: qué propuesta tiene el servidor y las ventas simuladas (pedidos + líneas). */
+    deleteRpcVersion: 'F2' as 'F2' | 'F1.2',
+    orders: [] as Array<{ id: string; total: number; status: string }>,
+    orderLines: [] as OrderLine[],
     nextRpcError: null as null | DbError | 'network' | 'throw',
     nextRemoveError: null as null | 'error' | 'throw' | 'silent',
     log: [] as Array<{ op: string; payload?: unknown; filters?: unknown }>,
@@ -65,6 +82,10 @@ export function createProductsBackend() {
     return out;
   }
 
+/** Filtro .in(col, valores) de PostgREST. */
+  class InFilter { constructor(readonly values: unknown[]) {} }
+  const matches = (cell: unknown, v: unknown) => (v instanceof InFilter ? v.values.includes(cell) : cell === v);
+
   function from(table: string) {
     if (table !== 'products') throw new Error(`tabla no simulada: ${table}`);
     let op: 'select' | 'insert' | 'update' = 'select';
@@ -89,7 +110,7 @@ export function createProductsBackend() {
 
       let result: ProductRow[] = [];
       if (op === 'select') {
-        result = state.rows.filter(visible).filter((r) => filters.every(([k, v]) => (r as Record<string, unknown>)[k] === v));
+        result = state.rows.filter(visible).filter((r) => filters.every(([k, v]) => matches((r as Record<string, unknown>)[k], v)));
         if (limit !== null) result = result.slice(0, limit);
       } else {
         const bad = unknownColumns(Object.keys(payload ?? {}));
@@ -112,7 +133,7 @@ export function createProductsBackend() {
         } else {
           // UPDATE: RLS hace invisibles las filas para quien no es admin → 0 filas, sin error.
           const targets = state.role === 'admin'
-            ? state.rows.filter((r) => filters.every(([k, v]) => (r as Record<string, unknown>)[k] === v))
+            ? state.rows.filter((r) => filters.every(([k, v]) => matches((r as Record<string, unknown>)[k], v)))
             : [];
           targets.forEach((r) => Object.assign(r, payload));
           result = targets;
@@ -147,6 +168,10 @@ export function createProductsBackend() {
       },
       delete() {
         throw new Error('El frontend no debe usar DELETE en products (D-4).');
+      },
+      in(col: string, values: unknown[]) {
+        filters.push([col, new InFilter(values)]);
+        return builder;
       },
       eq(col: string, value: unknown) {
         filters.push([col, value]);
@@ -197,10 +222,20 @@ export function createProductsBackend() {
     if (!state.skuGeneratorSafe) return { data: null, error: { code: '55000', message: 'SKU_GENERATOR_UNSAFE: el generador de SKU no usa la secuencia' } };
     const idx = state.rows.findIndex((r) => r.id === args.p_product_id);
     if (idx < 0) return { data: null, error: { code: 'P0002', message: 'PRODUCT_NOT_FOUND: el producto no existe' } };
-    if (state.orderProductIds.has(args.p_product_id!)) {
+    const linked = state.orderLines.filter((l) => l.product_id === args.p_product_id);
+    if (state.deleteRpcVersion === 'F1.2' && (state.orderProductIds.has(args.p_product_id!) || linked.length > 0)) {
       return { data: null, error: { code: '23503', message: 'PRODUCT_HAS_ORDERS: el producto aparece en 1 línea(s) de pedido' } };
     }
+    if (state.deleteRpcVersion === 'F2' && state.orderProductIds.has(args.p_product_id!)) {
+      // Otra tabla (no simulada) depende del producto: la transacción se deshace entera.
+      return { data: null, error: { code: '23503', message: 'PRODUCT_REFERENCED: otra tabla depende de este producto' } };
+    }
     const [row] = state.rows.splice(idx, 1);
+    for (const l of linked) {
+      l.product_name = l.product_name ?? row.name ?? null;
+      l.product_code = l.product_code ?? row.product_code ?? null;
+      l.product_id = null;
+    }
     const remaining = new Set(state.rows.flatMap(urlsOf));
     const candidates = urlsOf(row).filter((u) => !u.startsWith('blob:') && !u.startsWith('data:') && u.includes('/storage/v1/object/public/products/'));
     return {
@@ -208,6 +243,7 @@ export function createProductsBackend() {
         id: row.id,
         product_code: row.product_code,
         name: row.name,
+        ...(state.deleteRpcVersion === 'F2' ? { preserved_order_lines: linked.length } : {}),
         exclusive_image_urls: candidates.filter((u) => !remaining.has(u)),
         shared_image_urls: candidates.filter((u) => remaining.has(u)),
       },

@@ -23,7 +23,7 @@ describe('Configuración de rutas (verificación estructural)', () => {
   it('todas las rutas /admin están protegidas por RequireAdmin', () => {
     const admin = all.filter((r) => r.path.startsWith('admin'));
     expect(admin.map((r) => r.path).sort()).toEqual(
-      ['admin', 'admin/crear-producto', 'admin/pedidos', 'admin/producto/:id', 'admin/sobre-nosotros'].sort()
+      ['admin', 'admin/crear-producto', 'admin/pedidos', 'admin/producto/:id'].sort()
     );
     expect(admin.every((r) => r.guarded)).toBe(true);
   });

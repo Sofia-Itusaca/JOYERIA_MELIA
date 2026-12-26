@@ -4,7 +4,10 @@ export interface Product {
   id: string;
   name: string;
   description: string;
+  /** Precio guardado en soles (columna price). Hasta la migración G1 es la base de cálculo. */
   price: number;
+  /** Precio base en USD (columna price_usd, 4 decimales). Solo existe tras la migración G1. */
+  priceUsd?: number;
   image?: string;
   category: 'rings' | 'necklaces' | 'bracelets' | 'earrings' | 'watches' | 'for-him' | 'babys';
   materials: Array<{
@@ -17,6 +20,10 @@ export interface Product {
   active: boolean;
   /** SKU (product_code). Lo asigna la base de datos y no cambia. */
   sku?: string | null;
+  /** created_at (fijado por la BD al crear; timestamp en UTC sin zona). */
+  createdAt?: string | null;
+  /** novelty_started_at (propuesta N1): inicio del periodo de novedad, fijado por la BD. */
+  noveltyStartedAt?: string | null;
   /** Sin origen en la BD todavía (solo datos de ejemplo). */
   soldCount?: number;
   reviews?: Review[];
@@ -38,6 +45,11 @@ export interface User {
   email: string;
   phone: string;
   address: string;
+  /**
+   * Solo informativo en los datos de demostración (mockUsers).
+   * Los permisos reales NO salen de aquí: se usan useAuth().isAdmin, verificado en el servidor.
+   */
+  isAdmin?: boolean;
 }
 
 export interface CartItem {
@@ -47,6 +59,8 @@ export interface CartItem {
   selectedMaterial: string;
   selectedSize?: string;
   selectedLength?: number;
+  /** Fecha (ms) de la última adición: el carrito se muestra del más reciente al más antiguo. */
+  addedAt?: number;
 }
 
 export interface Order {
@@ -64,9 +78,7 @@ export interface Order {
 export interface StoreInfo {
   welcomeTitle: string;
   welcomeText: string;
-  aboutText: string;
   materialsText: string;
-  storeImages: string[];
   address: string;
   phone: string;
   whatsapp: string;
