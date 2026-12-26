@@ -7,6 +7,9 @@ import { ProductPage } from "./pages/ProductPage";
 import { CheckoutPage } from "./pages/CheckoutPage";
 import { LoginPage } from "./pages/LoginPage";
 import { RegisterPage } from "./pages/RegisterPage";
+import { ConfirmAccountPage } from "./pages/ConfirmAccountPage";
+import { ForgotPasswordPage } from "./pages/ForgotPasswordPage";
+import { ResetPasswordPage } from "./pages/ResetPasswordPage";
 import { ProfilePage } from "./pages/ProfilePage";
 import { FavoritesPage } from "./pages/FavoritesPage";
 import { AdminDashboard } from "./pages/AdminDashboard";
@@ -28,6 +31,10 @@ export const router = createHashRouter([
     { path: "checkout", element: <CheckoutPage /> },
     { path: "login", element: <LoginPage /> },
     { path: "registro", element: <RegisterPage /> },
+    // Los enlaces de correo llegan a estas dos rutas a través de lib/authCallback.ts.
+    { path: "confirmar-cuenta", element: <ConfirmAccountPage /> },
+    { path: "restablecer-contrasena", element: <ResetPasswordPage /> },
+    { path: "recuperar-contrasena", element: <ForgotPasswordPage /> },
     { path: "perfil", element: <ProfilePage /> },
     { path: "me-gustan", element: <FavoritesPage /> },
     {

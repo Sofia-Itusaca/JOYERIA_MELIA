@@ -3,7 +3,8 @@ import { vi } from 'vitest';
 /**
  * Doble de prueba del cliente Supabase. NO contacta con ningún servidor.
  * Emula: persistencia de sesión (como el almacenamiento de supabase-js),
- * signInWithPassword, signOut, onAuthStateChange, rpc('current_user_is_admin')
+ * signInWithPassword, signOut, onAuthStateChange, rpc('current_user_is_admin'),
+ * las operaciones de cuenta (signUp, resend, resetPasswordForEmail, updateUser)
  * y la lectura de public.profiles.
  */
 export type FakeSession = { access_token: string; user: { id: string; email: string } };
@@ -21,6 +22,8 @@ export function createSupabaseMock() {
     rpcFailures: [] as Array<'network' | 'error'>,
     getSessionFailure: null as null | 'error' | 'throw',
     signInNetworkFailure: false,
+    /** Error que devuelve la próxima operación de cuenta (signUp, resend, reset, updateUser). */
+    accountError: null as null | { code?: string; status?: number; name?: string; message: string },
   };
 
   const emit = (event: string, session: FakeSession | null) => {
@@ -30,7 +33,14 @@ export function createSupabaseMock() {
   const accountFor = (session: FakeSession | null) =>
     session ? state.accounts.find((a) => a.id === session.user.id) ?? null : null;
 
+  const accountCall = async () => ({ data: { user: null, session: null }, error: state.accountError });
+
   const auth = {
+    initialize: vi.fn(async () => ({ error: null as null | { name: string; message: string } })),
+    signUp: vi.fn(async (_credentials: unknown) => accountCall()),
+    resend: vi.fn(async (_credentials: unknown) => accountCall()),
+    resetPasswordForEmail: vi.fn(async (_email: string, _options?: unknown) => accountCall()),
+    updateUser: vi.fn(async (_attributes: unknown) => accountCall()),
     getSession: vi.fn(async () => {
       if (state.getSessionFailure === 'throw') throw new TypeError('Failed to fetch');
       if (state.getSessionFailure === 'error') {

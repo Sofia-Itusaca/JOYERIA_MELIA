@@ -90,6 +90,11 @@ export function LoginPage() {
                   {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
                 </button>
               </div>
+              <div className="text-right text-sm">
+                <Link to="/recuperar-contrasena" className="font-medium text-jm-primary hover:underline">
+                  ¿Olvidaste tu contraseña?
+                </Link>
+              </div>
             </div>
 
             {formError && (
