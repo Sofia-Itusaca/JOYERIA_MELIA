@@ -18,7 +18,6 @@ export function AuthLayout({ title, subtitle, children }: { title: string; subti
             <p className="text-3xl font-semibold leading-tight text-balance">
               Oro 18k, plata 925, oro rosa y acero inoxidable.
             </p>
-            <p className="mt-3 text-sm text-white/80">Elige tu pieza desde el celular y paga cuando llegue.</p>
           </div>
         </div>
         <div className="p-6 sm:p-10">
