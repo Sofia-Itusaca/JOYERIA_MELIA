@@ -2,7 +2,7 @@ import { useState, useRef, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { supabase } from '../../lib/supabase';
 import { Button } from '../components/ui/button';
-import { ShoppingCart, ArrowLeft, PackageX, HandCoins, Images, Check } from 'lucide-react';
+import { ShoppingCart, ArrowLeft, PackageX, Images, Check } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { Product } from '../types';
 import { normalizeProduct, materialLabel, type ProductRow } from '../../lib/products';
@@ -395,11 +395,6 @@ export function ProductPage() {
               {justAdded ? <Check className="size-5" /> : <ShoppingCart className="size-5" />}
               {justAdded ? 'Añadido al carrito' : 'Añadir al carrito'}
             </Button>
-            {/* Mensaje de pago inmediatamente debajo del botón, antes de los recomendados. */}
-            <p className="flex items-center justify-center gap-2 text-[13px] text-jm-muted-strong">
-              <HandCoins className="size-4 text-jm-vibrant-ink" aria-hidden />
-              Pagas al momento de la entrega.
-            </p>
             {fx.notice && (
               <p role="status" className="rounded-xl bg-jm-lavender-soft px-3.5 py-2.5 text-[13px] text-jm-text">{fx.notice}</p>
             )}

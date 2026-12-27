@@ -27,7 +27,6 @@ export type WhatsappOrderLine = {
 export type WhatsappOrder = {
   lines: WhatsappOrderLine[];
   subtotalPen: number;
-  shippingPen: number;
   totalPen: number;
   deliveryMethod: 'pickup' | 'delivery';
   customer?: { name?: string | null; phone?: string | null; address?: string | null };
@@ -53,13 +52,13 @@ export function buildOrderMessage(order: WhatsappOrder): string {
       out.push(`  Precio: ${pen(l.linePen)}`);
     }
   }
-  const shipping =
-    order.deliveryMethod === 'pickup' ? 'No aplica (recojo en tienda)' : order.shippingPen === 0 ? 'Gratis' : pen(order.shippingPen);
-  out.push('', 'RESUMEN:', `Subtotal: ${pen(order.subtotalPen)}`, `Envío: ${shipping}`, `TOTAL: ${pen(order.totalPen)}`);
+  out.push('', 'RESUMEN:', `Subtotal: ${pen(order.subtotalPen)}`, `TOTAL: ${pen(order.totalPen)}`);
 
   out.push('', 'ENTREGA:', order.deliveryMethod === 'pickup' ? 'Recojo en tienda' : 'Delivery');
   const address = order.customer?.address?.trim();
-  if (order.deliveryMethod === 'delivery') out.push(`Dirección: ${address || 'por coordinar'}`);
+  if (order.deliveryMethod === 'delivery') {
+    out.push(`Dirección: ${address || 'por coordinar'}`, 'Costo del delivery: por coordinar por WhatsApp');
+  }
 
   const name = order.customer?.name?.trim();
   const phone = order.customer?.phone?.trim();

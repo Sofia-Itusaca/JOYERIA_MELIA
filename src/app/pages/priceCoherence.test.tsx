@@ -139,7 +139,7 @@ const sentText = (spy: ReturnType<typeof mockWindowOpen>, call = 0) => {
 };
 
 describe('Checkout → pedido por WhatsApp', () => {
-  it('orden: resumen del pedido, forma de entrega y confirmación; sin sección de método de pago', async () => {
+  it('orden: resumen, forma de entrega y confirmación; sin métodos de pago', async () => {
     app.cart = [cartLine()];
     renderAt('/checkout', 3.497);
     const headings = (await screen.findAllByRole('heading', { level: 2 })).map((h) => h.textContent);
@@ -157,6 +157,7 @@ describe('Checkout → pedido por WhatsApp', () => {
     const subtotal = (Math.round(unit * 100) * 2 + Math.round(cheap * 100)) / 100;
     renderAt('/checkout', 3.6);
     const user = userEvent.setup();
+    await user.click(await screen.findByRole('radio', { name: /Recojo en tienda/ }));
     const send = await screen.findByRole('button', { name: 'Enviar pedido por WhatsApp' });
     await waitFor(() => expect(send).toBeEnabled());
     await user.click(send);
@@ -170,7 +171,7 @@ describe('Checkout → pedido por WhatsApp', () => {
     expect(norm(text)).toContain('Hola, Joyas Meliá. Quiero realizar el siguiente pedido:');
     expect(norm(text)).toContain(`- Pieza de prueba Material: Oro Cantidad: 2 Precio unitario: ${pen(unit)} Subtotal: ${pen(unit * 2)}`);
     expect(norm(text)).toContain(`- Pieza económica Material: Oro Cantidad: 1 Precio: ${pen(cheap)}`);
-    expect(norm(text)).toContain(`Subtotal: ${pen(subtotal)} Envío: No aplica (recojo en tienda) TOTAL: ${pen(subtotal)}`);
+    expect(norm(text)).toContain(`Subtotal: ${pen(subtotal)} TOTAL: ${pen(subtotal)}`);
     expect(norm(text)).toContain('ENTREGA: Recojo en tienda');
     expect(text).not.toContain('Dirección');
     expect(norm(text)).toContain('Quedo atento/a a las indicaciones para realizar el pago. Gracias.');
@@ -181,20 +182,20 @@ describe('Checkout → pedido por WhatsApp', () => {
     open.mockRestore();
   });
 
-  it('delivery: envío de S/ 200 bajo S/ 5,000, total recalculado y dirección cuando existe', async () => {
+  it('delivery: el total son solo los productos y el costo queda por coordinar', async () => {
     const open = mockWindowOpen();
     app.cart = [cartLine(CHEAP_PRODUCT, 1)];
     renderAt('/checkout', 3.4);
     const user = userEvent.setup();
     await user.click((await screen.findByText('Delivery')).closest('button')!);
     const summary = screen.getByRole('region', { name: 'Resumen del pedido' });
-    await waitFor(() => expect(within(summary).getByText(norm(formatPEN(1074.06)))).toBeInTheDocument());
-    expect(within(summary).getByText(norm(formatPEN(200)))).toBeInTheDocument();
+    await waitFor(() => expect(within(summary).getAllByText(norm(formatPEN(874.06)))).toHaveLength(3));
+    expect(within(summary).queryByText(/envío/i)).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Enviar pedido por WhatsApp' }));
     await user.click(await screen.findByRole('button', { name: 'Abrir WhatsApp' }));
     const { text } = sentText(open);
-    expect(norm(text)).toContain(`Envío: ${norm(formatPEN(200))} TOTAL: ${norm(formatPEN(1074.06))}`);
-    expect(norm(text)).toContain('ENTREGA: Delivery Dirección: Dirección demo');
+    expect(norm(text)).toContain(`Subtotal: ${norm(formatPEN(874.06))} TOTAL: ${norm(formatPEN(874.06))}`);
+    expect(norm(text)).toContain('ENTREGA: Delivery Dirección: Dirección demo Costo del delivery: por coordinar por WhatsApp');
     open.mockRestore();
   });
 
@@ -203,6 +204,7 @@ describe('Checkout → pedido por WhatsApp', () => {
     app.cart = [cartLine()];
     renderAt('/checkout', 3.497);
     const user = userEvent.setup();
+    await user.click(await screen.findByRole('radio', { name: /Recojo en tienda/ }));
     const send = await screen.findByRole('button', { name: 'Enviar pedido por WhatsApp' });
     await waitFor(() => expect(send).toBeEnabled());
     await user.click(send);

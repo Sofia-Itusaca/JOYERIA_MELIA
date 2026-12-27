@@ -3,10 +3,11 @@ import { vi } from 'vitest';
 /**
  * Doble de prueba del cliente Supabase. NO contacta con ningún servidor.
  * Emula: persistencia de sesión (como el almacenamiento de supabase-js),
- * signInWithPassword, signOut, onAuthStateChange, rpc('current_user_is_admin')
+ * signInWithPassword, signOut, onAuthStateChange, rpc('current_user_is_admin'),
+ * las operaciones de cuenta (signUp, resend, resetPasswordForEmail, updateUser)
  * y la lectura de public.profiles.
  */
-export type FakeSession = { access_token: string; user: { id: string; email: string } };
+export type FakeSession = { access_token: string; user: { id: string; email: string; user_metadata?: Record<string, unknown> } };
 
 type Listener = (event: string, session: FakeSession | null) => void;
 
@@ -21,6 +22,11 @@ export function createSupabaseMock() {
     rpcFailures: [] as Array<'network' | 'error'>,
     getSessionFailure: null as null | 'error' | 'throw',
     signInNetworkFailure: false,
+    /** Fila de public.profiles del usuario, y las escrituras recibidas. */
+    profile: { name: 'Nombre de prueba', phone: null } as { name: string | null; phone: string | null },
+    profileUpdates: [] as Array<{ changes: Record<string, unknown>; filter: unknown[] }>,
+    /** Error que devuelve la próxima operación de cuenta (signUp, resend, reset, updateUser). */
+    accountError: null as null | { code?: string; status?: number; name?: string; message: string },
   };
 
   const emit = (event: string, session: FakeSession | null) => {
@@ -30,7 +36,22 @@ export function createSupabaseMock() {
   const accountFor = (session: FakeSession | null) =>
     session ? state.accounts.find((a) => a.id === session.user.id) ?? null : null;
 
+  const accountCall = async () => ({ data: { user: null, session: null }, error: state.accountError });
+
   const auth = {
+    initialize: vi.fn(async () => ({ error: null as null | { name: string; message: string } })),
+    signUp: vi.fn(async (_credentials: unknown) => accountCall()),
+    resend: vi.fn(async (_credentials: unknown) => accountCall()),
+    resetPasswordForEmail: vi.fn(async (_email: string, _options?: unknown) => accountCall()),
+    // Como el servidor: los metadatos se fusionan en el usuario de la sesión y en ningún otro.
+    updateUser: vi.fn(async (attributes: { password?: string; data?: Record<string, unknown> }) => {
+      if (state.accountError || !attributes.data || !state.persisted) return accountCall();
+      const { user } = state.persisted;
+      const session = { ...state.persisted, user: { ...user, user_metadata: { ...user.user_metadata, ...attributes.data } } };
+      state.persisted = session;
+      emit('USER_UPDATED', session);
+      return { data: { user: session.user, session: null }, error: null };
+    }),
     getSession: vi.fn(async () => {
       if (state.getSessionFailure === 'throw') throw new TypeError('Failed to fetch');
       if (state.getSessionFailure === 'error') {
@@ -77,15 +98,23 @@ export function createSupabaseMock() {
   });
 
   const from = vi.fn((table: string) => {
+    let changes: Record<string, unknown> | null = null;
+    let filter: unknown[] = [];
     const builder = {
       select: vi.fn(() => builder),
-      eq: vi.fn(() => builder),
-      update: vi.fn(() => builder),
+      eq: vi.fn((...args: unknown[]) => { filter = args; return builder; }),
+      update: vi.fn((values: Record<string, unknown>) => { changes = values; return builder; }),
       maybeSingle: vi.fn(async () => {
         if (table !== 'profiles') return { data: null, error: { message: 'tabla no disponible en el doble' } };
-        return { data: { name: 'Nombre de prueba', phone: null }, error: null };
+        return { data: state.profile, error: null };
       }),
-      then: (resolve: (v: unknown) => void) => resolve({ data: null, error: null }),
+      then: (resolve: (v: unknown) => void) => {
+        if (changes) {
+          state.profileUpdates.push({ changes, filter });
+          state.profile = { ...state.profile, ...changes };
+        }
+        resolve({ data: null, error: null });
+      },
     };
     return builder;
   });

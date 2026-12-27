@@ -29,7 +29,7 @@ describe('Configuración de rutas (verificación estructural)', () => {
   });
 
   it('las rutas públicas no están detrás de RequireAdmin', () => {
-    for (const path of ['catalogo', 'producto/:id', 'checkout', 'login', 'registro']) {
+    for (const path of ['catalogo', 'producto/:id', 'checkout', 'login', 'registro', 'confirmar-cuenta', 'recuperar-contrasena', 'restablecer-contrasena']) {
       expect(all.find((r) => r.path === path)).toEqual({ path, guarded: false });
     }
   });

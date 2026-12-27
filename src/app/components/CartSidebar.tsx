@@ -52,8 +52,8 @@ export function CartSidebar() {
     return () => window.removeEventListener('keydown', onKey);
   }, [isCartOpen, showOptions, closeCart]);
 
-  // Subtotal de productos (el envío se elige en el checkout).
-  const total = rate === null ? null : computeTotals(cart, rate, 'pickup').subtotalPen;
+  // Subtotal de productos (la entrega se elige en el checkout).
+  const total = rate === null ? null : computeTotals(cart, rate).subtotalPen;
   const totalUsd = round2(cart.reduce((sum, item) => sum + priceOf(item.product).usd * item.quantity, 0));
   const itemCount = cart.reduce((sum, item) => sum + item.quantity, 0);
 

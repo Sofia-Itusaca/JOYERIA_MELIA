@@ -5,7 +5,7 @@ import { useAuth } from '../context/AuthContext';
 import { Button } from '../components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../components/ui/tabs';
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/card';
-import { User, Package, MapPin, LogOut, Pencil, LayoutDashboard } from 'lucide-react';
+import { User, Package, MapPin, LogOut, Pencil, Plus, LayoutDashboard } from 'lucide-react';
 import { mockOrders } from '../data/mock-data';
 import { Badge } from '../components/ui/badge';
 import { useState } from 'react';
@@ -13,6 +13,7 @@ import { Input } from '../components/ui/input';
 import { Label } from '../components/ui/label';
 import { EmptyState } from '../components/shop/EmptyState';
 import { Sheet } from '../components/shop/Sheet';
+import { AddressSheet } from '../components/shop/AddressSheet';
 import { Tooltip, TooltipContent, TooltipTrigger } from '../components/ui/tooltip';
 import { useLocation } from "react-router-dom";
 import { formatPEN } from '../../lib/products';
@@ -27,6 +28,7 @@ export function ProfilePage() {
   const [showEdit, setShowEdit] = useState(
     location.search.includes("edit=true")
   );
+  const [showAddress, setShowAddress] = useState(false);
   const [saving, setSaving] = useState(false);
   const [formData, setFormData] = useState({ name: '', phone: '' });
 
@@ -95,6 +97,7 @@ export function ProfilePage() {
     }
   };
 
+  const missing = (text: string) => <span className="font-normal text-jm-muted-strong">{text}</span>;
   const initial = (currentUser.name || currentUser.email || '?').trim().charAt(0).toUpperCase();
   // Compacto en móvil (menos relleno y letra) y como antes desde sm.
   const field = (label: string, value: ReactNode, className = '') => (
@@ -175,9 +178,9 @@ export function ProfilePage() {
               <CardContent className="space-y-4 px-4 [&:last-child]:pb-4 sm:px-6 sm:[&:last-child]:pb-6">
                 {/* Móvil: Nombre | Teléfono, Email a todo el ancho, Tipo de cuenta. Desde md, el orden de siempre. */}
                 <div className="grid grid-cols-2 gap-2 sm:gap-3">
-                  {field('Nombre', currentUser.name, 'order-1')}
+                  {field('Nombre', currentUser.name || missing('Sin registrar'), 'order-1')}
                   {field('Email', currentUser.email, 'order-3 col-span-2 md:order-2 md:col-span-1')}
-                  {field('Teléfono', currentUser.phone, 'order-2 md:order-3')}
+                  {field('Teléfono', currentUser.phone || missing('Sin registrar'), 'order-2 md:order-3')}
                   {field(
                     'Tipo de cuenta',
                     <Badge variant={isAdmin ? 'default' : 'soft'}>
@@ -272,26 +275,26 @@ export function ProfilePage() {
                 <CardTitle className="text-base sm:text-lg">Dirección</CardTitle>
 
                 <Button
-                variant="secondary"
-                size="sm"
-                onClick={() => setShowEdit(true)}
-                className="h-8 px-3 sm:h-9"
+                  variant={currentUser.address ? 'secondary' : 'default'}
+                  size="sm"
+                  onClick={() => setShowAddress(true)}
+                  className="h-8 px-3 sm:h-9"
                 >
-                <Pencil className="size-3.5" />
-                Editar
+                  {currentUser.address ? <Pencil className="size-3.5" /> : <Plus className="size-3.5" />}
+                  {currentUser.address ? 'Editar' : 'Agregar dirección'}
                 </Button>
-
-                </CardHeader>
+              </CardHeader>
               <CardContent className="px-4 [&:last-child]:pb-4 sm:px-6 sm:[&:last-child]:pb-6">
                 <div className="grid gap-2 sm:gap-3 md:grid-cols-2">
-                  {/* PENDIENTE: no existe todavía un almacenamiento de direcciones para cuentas de Supabase Auth. */}
-                  {field('Dirección registrada', <span className="text-jm-muted-strong">Aún no disponible</span>)}
-                  {field('Teléfono de contacto', currentUser.phone)}
+                  {field('Dirección registrada', currentUser.address || missing('Aún no disponible'))}
+                  {field('Teléfono de contacto', currentUser.phone || missing('Sin registrar'))}
                 </div>
               </CardContent>
             </Card>
           </TabsContent>
         </Tabs>
+
+        {showAddress && <AddressSheet onClose={() => setShowAddress(false)} />}
 
         <Sheet open={showEdit} onOpenChange={setShowEdit} title="Editar Información">
               <div className="space-y-4">

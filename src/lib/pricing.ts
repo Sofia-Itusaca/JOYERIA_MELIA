@@ -17,10 +17,6 @@ import type { Product } from '../app/types';
  */
 export const REFERENCE_QUOTE = { rate: 3.497, date: '2026-12-23', series: 'PD04640PD' } as const;
 
-/** Reglas de envío vigentes (sin cambios): S/ 200, gratis en compras mayores a S/ 5,000. */
-export const SHIPPING_COST_PEN = 200;
-export const FREE_SHIPPING_OVER_PEN = 5000;
-
 /**
  * Límites del precio base en USD. Los MISMOS que la restricción `products_price_usd_chk`
  * de la migración G1: entre US$ 0.01 y US$ 1,000,000, como máximo 4 decimales.
@@ -129,27 +125,21 @@ export function salePen(product: Pick<Product, 'price' | 'priceUsd'>, rate: numb
   return usdToPen(baseUsd(product), rate);
 }
 
-export type DeliveryMethod = 'pickup' | 'delivery';
-
-export function shippingFor(subtotalPen: number, method: DeliveryMethod): number {
-  if (method === 'pickup') return 0;
-  return subtotalPen > FREE_SHIPPING_OVER_PEN ? 0 : SHIPPING_COST_PEN;
-}
-
 export type PricedLine = { unitPen: number; quantity: number; linePen: number };
 
 export type OrderTotals = {
   lines: PricedLine[];
   subtotalPen: number;
-  shippingPen: number;
   totalPen: number;
 };
 
-/** Mismo cálculo que `create_order`: precio unitario redondeado y luego × cantidad. */
+/**
+ * Precio unitario redondeado y luego × cantidad. El total es la suma de los productos:
+ * el costo del delivery no se calcula, se coordina con la tienda por WhatsApp.
+ */
 export function computeTotals(
   items: Array<{ product: Pick<Product, 'price' | 'priceUsd'>; quantity: number }>,
-  rate: number,
-  method: DeliveryMethod
+  rate: number
 ): OrderTotals {
   const lines = items.map(({ product, quantity }) => {
     const unitPen = salePen(product, rate);
@@ -157,8 +147,7 @@ export function computeTotals(
   });
   const subtotalCents = lines.reduce((sum, l) => sum + Math.round(l.linePen * 100), 0);
   const subtotalPen = subtotalCents / 100;
-  const shippingPen = shippingFor(subtotalPen, method);
-  return { lines, subtotalPen, shippingPen, totalPen: (subtotalCents + Math.round(shippingPen * 100)) / 100 };
+  return { lines, subtotalPen, totalPen: subtotalPen };
 }
 
 const usdFormatter = new Intl.NumberFormat('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });

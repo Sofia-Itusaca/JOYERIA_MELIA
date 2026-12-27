@@ -25,8 +25,11 @@ export function LoginPage() {
     if (!session) return;
     if (adminStatus === 'checking' || adminStatus === 'unknown') return;
 
-    if (adminStatus === 'admin') {
-      const from = (location.state as { from?: string } | null)?.from;
+    const from = (location.state as { from?: string } | null)?.from;
+    if (from === '/checkout') {
+      // Se pidió iniciar sesión a mitad de la compra: se vuelve a ella (el carrito se conserva).
+      navigate(from, { replace: true });
+    } else if (adminStatus === 'admin') {
       navigate(from && from.startsWith('/admin') ? from : '/admin', { replace: true });
     } else {
       navigate('/', { replace: true });
@@ -89,6 +92,11 @@ export function LoginPage() {
                 >
                   {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
                 </button>
+              </div>
+              <div className="text-right text-sm">
+                <Link to="/recuperar-contrasena" className="font-medium text-jm-primary hover:underline">
+                  ¿Olvidaste tu contraseña?
+                </Link>
               </div>
             </div>
 

@@ -201,16 +201,13 @@ describe('Vista «Me gustan»', () => {
 });
 
 describe('Detalle: orden de la compra y recomendados', () => {
-  it('botón, mensaje de pago y luego «Recomendados»: productos reales, sin el actual ni repetidos', async () => {
+  it('botón y luego «Recomendados», sin mensaje de pago contra entrega: productos reales, sin el actual ni repetidos', async () => {
     app(null, '/producto/p1');
     const button = await screen.findByRole('button', { name: /Añadir al carrito/ });
-    const pay = screen.getByText(/Pagas al momento de la entrega/);
     const section = await screen.findByRole('region', { name: 'Recomendados' });
-    // Orden en el documento: botón → mensaje → recomendados.
-    expect(button.compareDocumentPosition(pay) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(pay.compareDocumentPosition(section) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    // El mensaje va justo después del botón.
-    expect(button.nextElementSibling).toBe(pay);
+    // Orden en el documento: botón → recomendados.
+    expect(button.compareDocumentPosition(section) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.queryByText(/al momento de la entrega|cuando llegue/i)).not.toBeInTheDocument();
 
     const names = await waitFor(() => {
       const n = within(section).getAllByRole('heading', { level: 3 }).map((h) => h.textContent);

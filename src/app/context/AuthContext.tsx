@@ -1,6 +1,9 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { AuthError, Session, User as AuthUser } from '@supabase/supabase-js';
 import { supabase } from '../../lib/supabase';
+import { authRedirectUrl, clearAuthCallback } from '../../lib/authCallback';
+import { ADDRESS_METADATA_KEY, mapAddressError, normalizeAddress, readAddress, type Address } from '../../lib/address';
+import { isExistingAccountError, mapEmailRequestError, mapSignUpError, mapUpdatePasswordError, type AuthErrorLike } from '../../lib/authForms';
 
 /**
  * Autenticación con Supabase Auth.
@@ -25,7 +28,8 @@ export type Profile = {
   phone: string | null;
 };
 
-export type SignInResult = { ok: true } | { ok: false; message: string };
+export type AuthActionResult = { ok: true } | { ok: false; message: string };
+export type SignInResult = AuthActionResult;
 
 export type AuthContextValue = {
   /** true mientras se recupera la sesión inicial. */
@@ -34,15 +38,27 @@ export type AuthContextValue = {
   user: AuthUser | null;
   email: string | null;
   profile: Profile | null;
+  /** Dirección de entrega guardada en la cuenta, o null si no hay ninguna completa. */
+  address: Address | null;
   adminStatus: AdminStatus;
   isAdmin: boolean;
   /** Último error de sesión/conexión/verificación (mensaje para el usuario). */
   error: string | null;
   signIn: (email: string, password: string) => Promise<SignInResult>;
+  /** Alta de cliente. ok también si el correo ya existía (no se revela). */
+  signUp: (data: { name: string; email: string; password: string }) => Promise<AuthActionResult>;
+  resendConfirmation: (email: string) => Promise<AuthActionResult>;
+  /** Pide el enlace de recuperación. La respuesta no indica si el correo está registrado. */
+  requestPasswordReset: (email: string) => Promise<AuthActionResult>;
+  /** Cambia la contraseña de la sesión abierta con el enlace de recuperación. */
+  updatePassword: (password: string) => Promise<{ ok: true } | { ok: false; message: string; expired: boolean }>;
   signOut: () => Promise<void>;
   /** Reintenta recuperar la sesión y la verificación de administrador. */
   retry: () => Promise<void>;
-  updateProfile: (changes: { name: string; phone: string }) => Promise<{ ok: true } | { ok: false; message: string }>;
+  /** Solo se escriben los campos indicados. */
+  updateProfile: (changes: { name?: string; phone?: string }) => Promise<AuthActionResult>;
+  /** Guarda la dirección en la cuenta de la sesión actual (no admite otro usuario). */
+  updateAddress: (address: Address) => Promise<AuthActionResult>;
 };
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
@@ -52,11 +68,12 @@ const NETWORK_ERROR_MESSAGE = 'No se pudo conectar con el servidor. Revisa tu co
 export function mapSignInError(error: AuthError | Error): string {
   const code = (error as AuthError).code;
   const status = (error as AuthError).status;
-  if (code === 'invalid_credentials' || status === 400) {
-    return 'Correo o contraseña incorrectos.';
-  }
+  // También llega con status 400: se comprueba antes que las credenciales.
   if (code === 'email_not_confirmed') {
     return 'Debes confirmar tu correo antes de iniciar sesión.';
+  }
+  if (code === 'invalid_credentials' || status === 400) {
+    return 'Correo o contraseña incorrectos.';
   }
   if (code === 'over_request_rate_limit' || status === 429) {
     return 'Demasiados intentos. Espera unos minutos e inténtalo de nuevo.';
@@ -65,6 +82,17 @@ export function mapSignInError(error: AuthError | Error): string {
     return NETWORK_ERROR_MESSAGE;
   }
   return 'No se pudo iniciar sesión. Inténtalo de nuevo.';
+}
+
+async function requestEmail(send: () => Promise<{ error: AuthErrorLike | null }>): Promise<AuthActionResult> {
+  let failure: AuthErrorLike | null;
+  try {
+    failure = (await send()).error;
+  } catch (e) {
+    failure = e as AuthErrorLike;
+  }
+  const message = failure && mapEmailRequestError(failure);
+  return message ? { ok: false, message } : { ok: true };
 }
 
 function removeLegacyUser() {
@@ -184,6 +212,38 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
+  const signUp = useCallback<AuthContextValue['signUp']>(async ({ name, email, password }) => {
+    try {
+      const { error: signUpError } = await supabase.auth.signUp({
+        email: email.trim(),
+        password,
+        // Solo el nombre: el trigger del servidor crea el perfil y nunca lee un rol de aquí.
+        options: { data: { name: name.trim() }, emailRedirectTo: authRedirectUrl('confirm') },
+      });
+      if (signUpError && !isExistingAccountError(signUpError)) return { ok: false, message: mapSignUpError(signUpError) };
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, message: mapSignUpError(e as AuthErrorLike) };
+    }
+  }, []);
+
+  const resendConfirmation = useCallback((email: string) => requestEmail(() =>
+    supabase.auth.resend({ type: 'signup', email: email.trim(), options: { emailRedirectTo: authRedirectUrl('confirm') } })
+  ), []);
+
+  const requestPasswordReset = useCallback((email: string) => requestEmail(() =>
+    supabase.auth.resetPasswordForEmail(email.trim(), { redirectTo: authRedirectUrl('recovery') })
+  ), []);
+
+  const updatePassword = useCallback<AuthContextValue['updatePassword']>(async (password) => {
+    try {
+      const { error: updateError } = await supabase.auth.updateUser({ password });
+      return updateError ? { ok: false, ...mapUpdatePasswordError(updateError) } : { ok: true };
+    } catch (e) {
+      return { ok: false, ...mapUpdatePasswordError(e as AuthErrorLike) };
+    }
+  }, []);
+
   const signOut = useCallback(async () => {
     try {
       await supabase.auth.signOut();
@@ -191,6 +251,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       // Aunque falle la llamada remota, se limpia el estado local.
     }
     removeLegacyUser();
+    clearAuthCallback();
     setSession(null);
     setProfile(null);
     setAdminStatus('unknown');
@@ -217,18 +278,33 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     async ({ name, phone }) => {
       if (!userId) return { ok: false, message: 'No hay una sesión activa.' };
       // authenticated solo tiene UPDATE sobre (name, phone) y la política profiles_update_own.
-      const { error: updateError } = await supabase
-        .from('profiles')
-        .update({ name: name.trim() || null, phone: phone.trim() || null })
-        .eq('id', userId);
+      const changes: Partial<Profile> = {};
+      if (name !== undefined) changes.name = name.trim() || null;
+      if (phone !== undefined) changes.phone = phone.trim() || null;
+      const { error: updateError } = await supabase.from('profiles').update(changes).eq('id', userId);
       if (updateError) {
         return { ok: false, message: 'No se pudo guardar el perfil.' };
       }
-      setProfile({ name: name.trim() || null, phone: phone.trim() || null });
+      setProfile((prev) => ({ name: null, phone: null, ...prev, ...changes }));
       return { ok: true };
     },
     [userId]
   );
+
+  const updateAddress = useCallback<AuthContextValue['updateAddress']>(async (address) => {
+    try {
+      const { data, error: updateError } = await supabase.auth.updateUser({ data: { [ADDRESS_METADATA_KEY]: normalizeAddress(address) } });
+      if (updateError) return { ok: false, message: mapAddressError(updateError) };
+      // Se muestra lo que devolvió el servidor, sin esperar al evento USER_UPDATED.
+      const saved = data.user;
+      if (saved) setSession((prev) => (prev && prev.user.id === saved.id ? { ...prev, user: saved } : prev));
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, message: mapAddressError(e as AuthErrorLike) };
+    }
+  }, []);
+
+  const address = useMemo(() => readAddress(session?.user.user_metadata), [session]);
 
   const value = useMemo<AuthContextValue>(
     () => ({
@@ -237,15 +313,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       user: session?.user ?? null,
       email: session?.user.email ?? null,
       profile,
+      address,
       adminStatus,
       isAdmin: adminStatus === 'admin',
       error,
       signIn,
+      signUp,
+      resendConfirmation,
+      requestPasswordReset,
+      updatePassword,
       signOut,
       retry,
       updateProfile,
+      updateAddress,
     }),
-    [initializing, session, profile, adminStatus, error, signIn, signOut, retry, updateProfile]
+    [initializing, session, profile, address, adminStatus, error, signIn, signUp, resendConfirmation, requestPasswordReset, updatePassword, signOut, retry, updateProfile, updateAddress]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

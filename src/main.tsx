@@ -1,5 +1,6 @@
 import React from "react";
 import ReactDOM from "react-dom/client";
+import { captureAuthCallback } from "./lib/authCallback";
 import { readSupabaseConfig } from "./lib/supabaseConfig";
 import "./styles/index.css";
 
@@ -19,6 +20,8 @@ if (!config.ok) {
     </div>
   );
 } else {
+  // Antes de cargar la app: el router y el cliente de Supabase leen la URL al crearse.
+  captureAuthCallback();
   import("./app/App").then(({ default: App }) => {
     root.render(
       <React.StrictMode>

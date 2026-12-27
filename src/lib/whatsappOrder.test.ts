@@ -26,8 +26,7 @@ describe('buildOrderMessage', () => {
       { name: 'Anillo Luna', material: 'silver', size: '7', quantity: 2, unitPen: 299.5, linePen: 599 },
     ],
     subtotalPen: 1298.4,
-    shippingPen: 200,
-    totalPen: 1498.4,
+    totalPen: 1298.4,
     deliveryMethod: 'delivery' as const,
   };
 
@@ -50,12 +49,12 @@ describe('buildOrderMessage', () => {
         '',
         'RESUMEN:',
         'Subtotal: S/ 1,298.40',
-        'Envío: S/ 200.00',
-        'TOTAL: S/ 1,498.40',
+        'TOTAL: S/ 1,298.40',
         '',
         'ENTREGA:',
         'Delivery',
         'Dirección: por coordinar',
+        'Costo del delivery: por coordinar por WhatsApp',
         '',
         'DATOS DE CONTACTO:',
         'Nombre: Ana',
@@ -66,10 +65,10 @@ describe('buildOrderMessage', () => {
     );
   });
 
-  it('envío gratis en delivery, y en recojo no hay envío ni dirección', () => {
-    expect(buildOrderMessage({ ...base, shippingPen: 0, totalPen: 1298.4 })).toContain('Envío: Gratis');
-    const pickup = buildOrderMessage({ ...base, deliveryMethod: 'pickup', shippingPen: 0, totalPen: 1298.4, customer: { address: 'Av. X' } });
-    expect(pickup).toContain('Envío: No aplica (recojo en tienda)');
+  it('en recojo no hay costo de delivery ni dirección, y nunca se promete envío gratis', () => {
+    expect(buildOrderMessage(base)).not.toMatch(/gratis/i);
+    const pickup = buildOrderMessage({ ...base, deliveryMethod: 'pickup', customer: { address: 'Av. X' } });
+    expect(pickup).not.toMatch(/envío|costo del delivery/i);
     expect(pickup).toContain('ENTREGA:\nRecojo en tienda');
     expect(pickup).not.toContain('Dirección');
   });
