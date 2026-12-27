@@ -206,8 +206,13 @@ describe('Catálogo: También te puede gustar siempre después de los resultados
     const heart = within(s).getByRole('button', { name: `Favorito: ${first}` });
     await user.click(heart);
     expect(heart).toHaveAttribute('aria-pressed', 'true');
-    await user.click(within(s).getByRole('button', { name: `Añadir ${first} al carrito` }));
-    expect(addToCart).toHaveBeenCalledWith(expect.objectContaining({ name: first }), 'gold');
+    // La selección es aleatoria: cada recomendado debe añadirse con SU material (oro o plata).
+    for (const name of baseline) {
+      const materials = backend.current!.state.rows.find((r) => r.name === name)!.materials as Array<{ type: string }>;
+      await user.click(within(s).getByRole('button', { name: `Añadir ${name} al carrito` }));
+      expect(addToCart).toHaveBeenLastCalledWith(expect.objectContaining({ name }), materials[0].type);
+    }
+    expect(addToCart).toHaveBeenCalledTimes(baseline.length);
   });
 
   it('4. filtro por categoría', async () => {
