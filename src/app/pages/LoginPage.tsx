@@ -25,8 +25,11 @@ export function LoginPage() {
     if (!session) return;
     if (adminStatus === 'checking' || adminStatus === 'unknown') return;
 
-    if (adminStatus === 'admin') {
-      const from = (location.state as { from?: string } | null)?.from;
+    const from = (location.state as { from?: string } | null)?.from;
+    if (from === '/checkout') {
+      // Se pidió iniciar sesión a mitad de la compra: se vuelve a ella (el carrito se conserva).
+      navigate(from, { replace: true });
+    } else if (adminStatus === 'admin') {
       navigate(from && from.startsWith('/admin') ? from : '/admin', { replace: true });
     } else {
       navigate('/', { replace: true });

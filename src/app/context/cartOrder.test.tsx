@@ -159,18 +159,18 @@ describe('Carrito ordenado por fecha de última adición', () => {
     expect(cartNames()[0]).toBe('Aretes Diamante');
   });
 
-  it('el orden no altera precios, subtotal, envío ni total', async () => {
+  it('el orden no altera precios, subtotal ni total', async () => {
     mount();
     await ready();
     await addInOrder();
     act(() => api.addToCart(product('b1'), 'gold'));
     const expected =
       salePen(product('c1'), RATE) + 2 * salePen(product('b1'), RATE) + salePen(product('a1'), RATE) + salePen(product('r1'), RATE);
-    const pickup = computeTotals(api.cart, RATE, 'pickup')!;
-    const reversed = computeTotals([...api.cart].reverse(), RATE, 'pickup')!;
+    const pickup = computeTotals(api.cart, RATE)!;
+    const reversed = computeTotals([...api.cart].reverse(), RATE)!;
     expect(pickup.subtotalPen).toBeCloseTo(expected, 2);
     expect(reversed.subtotalPen).toBe(pickup.subtotalPen);
-    expect(computeTotals([...api.cart].reverse(), RATE, 'delivery')!.totalPen).toBe(computeTotals(api.cart, RATE, 'delivery')!.totalPen);
+    expect(reversed.totalPen).toBe(pickup.totalPen);
 
     const dialog = await openCart();
     const footer = dialog.getByText('Total').parentElement!;

@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import type { AuthError, Session, User as AuthUser } from '@supabase/supabase-js';
 import { supabase } from '../../lib/supabase';
 import { authRedirectUrl, clearAuthCallback } from '../../lib/authCallback';
+import { ADDRESS_METADATA_KEY, mapAddressError, normalizeAddress, readAddress, type Address } from '../../lib/address';
 import { isExistingAccountError, mapEmailRequestError, mapSignUpError, mapUpdatePasswordError, type AuthErrorLike } from '../../lib/authForms';
 
 /**
@@ -37,6 +38,8 @@ export type AuthContextValue = {
   user: AuthUser | null;
   email: string | null;
   profile: Profile | null;
+  /** Dirección de entrega guardada en la cuenta, o null si no hay ninguna completa. */
+  address: Address | null;
   adminStatus: AdminStatus;
   isAdmin: boolean;
   /** Último error de sesión/conexión/verificación (mensaje para el usuario). */
@@ -52,7 +55,10 @@ export type AuthContextValue = {
   signOut: () => Promise<void>;
   /** Reintenta recuperar la sesión y la verificación de administrador. */
   retry: () => Promise<void>;
-  updateProfile: (changes: { name: string; phone: string }) => Promise<{ ok: true } | { ok: false; message: string }>;
+  /** Solo se escriben los campos indicados. */
+  updateProfile: (changes: { name?: string; phone?: string }) => Promise<AuthActionResult>;
+  /** Guarda la dirección en la cuenta de la sesión actual (no admite otro usuario). */
+  updateAddress: (address: Address) => Promise<AuthActionResult>;
 };
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
@@ -272,18 +278,33 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     async ({ name, phone }) => {
       if (!userId) return { ok: false, message: 'No hay una sesión activa.' };
       // authenticated solo tiene UPDATE sobre (name, phone) y la política profiles_update_own.
-      const { error: updateError } = await supabase
-        .from('profiles')
-        .update({ name: name.trim() || null, phone: phone.trim() || null })
-        .eq('id', userId);
+      const changes: Partial<Profile> = {};
+      if (name !== undefined) changes.name = name.trim() || null;
+      if (phone !== undefined) changes.phone = phone.trim() || null;
+      const { error: updateError } = await supabase.from('profiles').update(changes).eq('id', userId);
       if (updateError) {
         return { ok: false, message: 'No se pudo guardar el perfil.' };
       }
-      setProfile({ name: name.trim() || null, phone: phone.trim() || null });
+      setProfile((prev) => ({ name: null, phone: null, ...prev, ...changes }));
       return { ok: true };
     },
     [userId]
   );
+
+  const updateAddress = useCallback<AuthContextValue['updateAddress']>(async (address) => {
+    try {
+      const { data, error: updateError } = await supabase.auth.updateUser({ data: { [ADDRESS_METADATA_KEY]: normalizeAddress(address) } });
+      if (updateError) return { ok: false, message: mapAddressError(updateError) };
+      // Se muestra lo que devolvió el servidor, sin esperar al evento USER_UPDATED.
+      const saved = data.user;
+      if (saved) setSession((prev) => (prev && prev.user.id === saved.id ? { ...prev, user: saved } : prev));
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, message: mapAddressError(e as AuthErrorLike) };
+    }
+  }, []);
+
+  const address = useMemo(() => readAddress(session?.user.user_metadata), [session]);
 
   const value = useMemo<AuthContextValue>(
     () => ({
@@ -292,6 +313,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       user: session?.user ?? null,
       email: session?.user.email ?? null,
       profile,
+      address,
       adminStatus,
       isAdmin: adminStatus === 'admin',
       error,
@@ -303,8 +325,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       signOut,
       retry,
       updateProfile,
+      updateAddress,
     }),
-    [initializing, session, profile, adminStatus, error, signIn, signUp, resendConfirmation, requestPasswordReset, updatePassword, signOut, retry, updateProfile]
+    [initializing, session, profile, address, adminStatus, error, signIn, signUp, resendConfirmation, requestPasswordReset, updatePassword, signOut, retry, updateProfile, updateAddress]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

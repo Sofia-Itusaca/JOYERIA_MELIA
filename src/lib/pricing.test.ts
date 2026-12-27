@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   baseUsd, computeTotals, divRoundHalfUp, formatUsdInput, parseUsdInput, penToBaseUsd, RATE_MAX, RATE_MIN, REFERENCE_QUOTE,
-  referencePen, round2, salePen, shippingFor, USD_BASE_MAX, USD_BASE_MIN, usdToPen, usdUnits,
+  referencePen, round2, salePen, USD_BASE_MAX, USD_BASE_MIN, usdToPen, usdUnits,
 } from './pricing';
 
 /**
@@ -90,29 +90,26 @@ describe('precio_PEN = redondear(precio_USD × tipo_cambio, 2)', () => {
   });
 });
 
-describe('Totales del pedido y envío (reglas sin cambios)', () => {
-  it('envío: recojo gratis; delivery S/ 200; gratis solo por encima de S/ 5,000', () => {
-    expect(shippingFor(100, 'pickup')).toBe(0);
-    expect(shippingFor(4999.99, 'delivery')).toBe(200);
-    expect(shippingFor(5000, 'delivery')).toBe(200);
-    expect(shippingFor(5000.01, 'delivery')).toBe(0);
-  });
-
-  it('subtotal = Σ (precio unitario redondeado × cantidad); total = subtotal + envío', () => {
+describe('Totales del pedido', () => {
+  it('subtotal = Σ (precio unitario redondeado × cantidad)', () => {
     const t = computeTotals(
       [
         { product: { price: 2499 }, quantity: 1 },
         { product: { price: 3299 }, quantity: 2 },
       ],
-      3.6,
-      'delivery'
+      3.6
     );
     expect(t.lines.map((l) => [l.unitPen, l.linePen])).toEqual([[2572.61, 2572.61], [3396.17, 6792.34]]);
     expect(t.subtotalPen).toBe(9364.95);
-    expect(t.shippingPen).toBe(0);
-    expect(t.totalPen).toBe(9364.95);
-    const small = computeTotals([{ product: { price: 899 }, quantity: 1 }], 3.4, 'delivery');
-    expect(small).toMatchObject({ subtotalPen: 874.06, shippingPen: 200, totalPen: 1074.06 });
+  });
+
+  it('el total son solo los productos, sin importe de envío, en compras pequeñas y grandes', () => {
+    for (const quantity of [1, 50]) {
+      const t = computeTotals([{ product: { price: 899 }, quantity }], 3.4);
+      expect(t.subtotalPen).toBe(Math.round(87406 * quantity) / 100);
+      expect(t.totalPen).toBe(t.subtotalPen);
+      expect(Object.keys(t).sort()).toEqual(['lines', 'subtotalPen', 'totalPen']);
+    }
   });
 });
 

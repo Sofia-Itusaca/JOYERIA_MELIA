@@ -4,12 +4,13 @@ import { mockStoreInfo } from '../data/mock-data';
 import { toast } from "sonner";
 import { useAuth } from "./AuthContext";
 import { supabase } from "../../lib/supabase";
+import { formatAddress } from "../../lib/address";
 import { normalizeProduct, type ProductRow } from "../../lib/products";
 
 interface AppContextType {
 /**
  * Datos de presentación del usuario autenticado, derivados de la sesión de
- * Supabase Auth (correo) y de public.profiles (nombre, teléfono).
+ * Supabase Auth (correo y dirección) y de public.profiles (nombre, teléfono).
  * No se persiste en localStorage y no contiene roles: para permisos usar
  * useAuth().isAdmin, que se verifica en el servidor.
  */
@@ -128,7 +129,7 @@ const AppContext = createContext<AppContextType | undefined>(undefined);
 
 export function AppProvider({ children }: { children: ReactNode }) {
 
-const { session, email, profile, signOut, updateProfile } = useAuth();
+const { session, email, profile, address, signOut, updateProfile } = useAuth();
 
 const currentUser = useMemo<User | null>(() => {
   if (!session) return null;
@@ -137,10 +138,9 @@ const currentUser = useMemo<User | null>(() => {
     name: profile?.name ?? '',
     email: email ?? '',
     phone: profile?.phone ?? '',
-    // PENDIENTE: no existe columna de dirección en public.profiles.
-    address: '',
+    address: formatAddress(address ?? null),
   };
-}, [session, email, profile]);
+}, [session, email, profile, address]);
 
 const [cart, setCart] = useState<CartItem[]>([]);
 const [cartStatus, setCartStatus] = useState<CartStatus>('syncing');
